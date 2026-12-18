@@ -6,6 +6,8 @@ struct SettingsView: View {
     @State private var models: [String] = []
     @State private var status: String?
     @State private var testing = false
+    @Environment(\.modelContext) private var context
+    @AppStorage(DemoData.flagKey) private var demoLoaded = false
 
     var body: some View {
         @Bindable var settings = settings
@@ -57,6 +59,17 @@ struct SettingsView: View {
                 }
 
                 HealthSetupSection()
+
+                Section {
+                    Button { DemoData.load(into: context); demoLoaded = true } label: {
+                        Label(demoLoaded ? "Sample week loaded" : "Load a sample week", systemImage: "wand.and.stars")
+                    }
+                    .disabled(demoLoaded)
+                } header: {
+                    Text("Try Koach")
+                } footer: {
+                    Text("Adds five finished sample workouts, a few meals and a check-in so you can explore progress, muscles and discipline before you train. Without an AI key, Koach plans from built-in templates.")
+                }
 
                 Section {
                     NavigationLink { PrivacyView() } label: { Label("Privacy and disclaimer", systemImage: "hand.raised.fill") }

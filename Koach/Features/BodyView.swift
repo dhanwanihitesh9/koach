@@ -436,7 +436,7 @@ struct PhotoSlot: View {
 /// The Me tab: training progress, body condition and the full profile in one place.
 struct MeView: View {
     enum Page: String, CaseIterable, Identifiable {
-        case progress = "Progress", muscles = "Muscles", bodyCheck = "Body", profile = "Profile"
+        case progress = "Progress", muscles = "Muscles", bodyCheck = "Body", friends = "Friends", profile = "Profile"
         var id: String { rawValue }
     }
     @State private var page: Page = .progress
@@ -452,6 +452,7 @@ struct MeView: View {
                 case .progress: ProgressContent()
                 case .muscles: AnatomyView()
                 case .bodyCheck: BodyView()
+                case .friends: FriendsView()
                 case .profile: ProfileEditor()
                 }
             }
