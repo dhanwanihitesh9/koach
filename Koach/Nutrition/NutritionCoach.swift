@@ -136,7 +136,7 @@ extension CoachService {
         """)
     }
 
-    func nutritionContext(day: Date, food: [FoodEntry], session: WorkoutSession?, readiness: Readiness?) -> String {
+    func nutritionContext(day: Date, food: [FoodEntry], session: WorkoutSession?, readiness: DailyReadiness?) -> String {
         let p = ProfileStore.load()
         let training = session != nil && session?.status != .skipped
         let t = DayTargets.make(p, training: training).macros
