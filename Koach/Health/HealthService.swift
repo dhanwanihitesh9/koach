@@ -135,7 +135,7 @@ final class HealthService {
         let descriptor = HKStatisticsQueryDescriptor(
             predicate: .quantitySample(type: HKQuantityType(id), predicate: predicate), options: .cumulativeSum)
         guard let stats = try? await descriptor.result(for: store),
-              let value = stats?.sumQuantity()?.doubleValue(for: unit), value > 0 else { return nil }
+              let value = stats.sumQuantity()?.doubleValue(for: unit), value > 0 else { return nil }
         return value
     }
 
@@ -184,8 +184,8 @@ final class HealthService {
                                              options: [.discreteAverage, .discreteMax])
         let hrStats = try? await hr.result(for: store)
         var stats = SessionHealthStats()
-        stats.avgHeartRate = hrStats??.averageQuantity()?.doubleValue(for: bpm)
-        stats.maxHeartRate = hrStats??.maximumQuantity()?.doubleValue(for: bpm)
+        stats.avgHeartRate = hrStats?.averageQuantity()?.doubleValue(for: bpm)
+        stats.maxHeartRate = hrStats?.maximumQuantity()?.doubleValue(for: bpm)
         stats.activeCalories = await sum(.activeEnergyBurned, from: start, to: end, unit: .kilocalorie())
         return stats
     }
