@@ -140,7 +140,7 @@ def normals(surf, t, th):
 # ---------------------------------------------------------------- body
 
 TORSO = Torso()
-NECK = Limb((0, 1.70, 0.0), (0, 1.50, -0.006), [(0, 0.042, 0.046), (0.5, 0.044, 0.046), (1, 0.05, 0.05)])
+NECK = Limb((0, 1.70, 0.0), (0, 1.50, -0.006), [(0, 0.046, 0.048), (0.5, 0.05, 0.05), (1, 0.06, 0.056)])
 UPPER_ARM = Limb((0.205, 1.49, -0.008), (0.268, 1.195, -0.022),
                  [(0, 0.042, 0.044), (0.15, 0.04, 0.042), (0.5, 0.034, 0.036), (1, 0.028, 0.028)])
 FOREARM = Limb((0.268, 1.195, -0.022), (0.328, 0.955, 0.018),
@@ -149,12 +149,18 @@ THIGH = Limb((0.088, 0.93, 0.0), (0.098, 0.50, 0.008),
              [(0, 0.066, 0.068), (0.3, 0.06, 0.062), (0.7, 0.048, 0.048), (1, 0.04, 0.042)])
 SHIN = Limb((0.098, 0.50, 0.008), (0.098, 0.085, -0.012),
             [(0, 0.042, 0.042), (0.25, 0.044, 0.046), (0.6, 0.033, 0.033), (1, 0.022, 0.022)])
-HEAD = Blob((0, 1.765, 0.008), (0.082, 0.112, 0.098))
-JAW = Blob((0, 1.695, 0.03), (0.06, 0.045, 0.065), (12, 0, 0))
+HEAD = Blob((0, 1.775, -0.004), (0.078, 0.1, 0.092))
+JAW = Blob((0, 1.708, 0.03), (0.056, 0.05, 0.062), (14, 0, 0))
 SHOULDER = Blob((0.19, 1.472, -0.006), (0.046, 0.046, 0.046))
 HAND = Blob((0.341, 0.905, 0.024), (0.016, 0.048, 0.036), (0, 0, 14))
 FOOT = Blob((0.1, 0.04, 0.035), (0.038, 0.035, 0.11), (0, -4, 0))
 HEEL = Blob((0.098, 0.055, -0.03), (0.03, 0.04, 0.035))
+FACE = Blob((0, 1.75, 0.045), (0.06, 0.075, 0.052))
+BROW = Blob((0, 1.788, 0.062), (0.05, 0.014, 0.024))
+NOSE = Blob((0, 1.752, 0.1), (0.012, 0.026, 0.016), (-18, 0, 0))
+CHIN = Blob((0, 1.682, 0.074), (0.026, 0.02, 0.02))
+CHEEK = Blob((0.036, 1.738, 0.066), (0.018, 0.016, 0.014))
+EAR = Blob((0.078, 1.758, -0.01), (0.008, 0.03, 0.018), (0, 0, 8))
 PATELLA = Blob((0.099, 0.505, 0.05), (0.026, 0.032, 0.014))
 
 
@@ -173,7 +179,8 @@ THUMB = Limb(tuple(_hand_point((0.004, 0.0, 0.03))), tuple(_hand_point((0.0, -0.
 
 BASES = [  # name, surface, mirror, rows, cols
     ("torso", TORSO, False, 72, 48), ("neck", NECK, False, 14, 28), ("head", HEAD, False, 22, 32),
-    ("jaw", JAW, False, 14, 24), ("shoulder", SHOULDER, True, 12, 18), ("upperArm", UPPER_ARM, True, 32, 24),
+    ("jaw", JAW, False, 14, 24), ("face", FACE, False, 16, 22), ("brow", BROW, False, 8, 16),
+    ("nose", NOSE, False, 10, 12), ("chin", CHIN, False, 8, 12), ("ear", EAR, True, 8, 12), ("shoulder", SHOULDER, True, 12, 18), ("upperArm", UPPER_ARM, True, 32, 24),
     ("forearm", FOREARM, True, 28, 22), ("hand", HAND, True, 14, 18), ("thigh", THIGH, True, 40, 32),
     ("shin", SHIN, True, 40, 28), ("foot", FOOT, True, 14, 20), ("heel", HEEL, True, 10, 14),
 ] + [(f"finger{i}", f, True, 8, 8) for i, f in enumerate(FINGERS)] + [("thumb", THUMB, True, 8, 8)]
@@ -187,7 +194,7 @@ BASES = [  # name, surface, mirror, rows, cols
 PATCHES = []
 
 
-def patch(name, region, surf, orient, keys, lift=0.0, grooves=(), kind="muscle", n=(20, 12), soft=0.33):
+def patch(name, region, surf, orient, keys, lift=0.0, grooves=(), kind="muscle", n=(20, 12), soft=0.42):
     PATCHES.append(dict(name=name, region=region, surf=surf, orient=orient, keys=keys, lift=lift,
                         grooves=grooves, kind=kind, n=n, soft=soft))
 
@@ -210,7 +217,7 @@ patch("Rectus abdominis", "absRectus", T, "t",
       [(0.92, 79, 87, .004), (0.98, 74, 87.3, .012), (1.06, 69, 87.6, .018), (1.16, 67, 87.6, .021),
        (1.25, 66, 87.6, .021), (1.315, 68, 87.2, .012)], grooves=(1.105, 1.178, 1.247), n=(30, 8))
 patch("External oblique", "obliques", T, "th",
-      [(66, 0.95, 1.27, .014), (40, 1.0, 1.205, .02), (15, 1.05, 1.21, .02), (-10, 1.06, 1.20, .016), (-28, 1.07, 1.15, .008)])
+      [(66, 0.95, 1.27, .016), (40, 1.0, 1.205, .022), (15, 1.04, 1.21, .026), (-10, 1.05, 1.20, .022), (-28, 1.06, 1.15, .01)])
 patch("Transversus abdominis (deep)", "transverseAbdominis", T, "th",
       [(66, 0.99, 1.2, .006), (20, 1.06, 1.19, .008), (-20, 1.08, 1.17, .004)], lift=-0.004)
 
@@ -235,7 +242,7 @@ patch("Erector spinae", "erectors", T, "t",
 
 # Hips
 patch("Gluteus maximus", "gluteMax", T, "t",
-      [(0.83, -82, -34, .012), (0.87, -88, -18, .03), (0.93, -88.5, -12, .034), (0.99, -84, -16, .024), (1.03, -72, -38, .006)],
+      [(0.815, -80, -40, .012), (0.86, -88, -26, .034), (0.92, -88.5, -22, .036), (0.98, -84, -26, .022), (1.02, -72, -44, .006)],
       n=(20, 16))
 patch("Gluteus medius and minimus", "gluteMedMin", T, "t",
       [(0.95, -20, 18, .008), (0.99, -40, 24, .02), (1.03, -48, 14, .018), (1.058, -38, 0, .005)], lift=-0.002)
@@ -335,13 +342,13 @@ def base_grid(surf, rows, cols):
     return surf.point(tt, hh), True
 
 
-WIDEN_DEG = 5.0
+WIDEN_DEG = 7.0
 # Fuller bellies for an athletic build (proportions studied from sculpt references; shapes are our own).
 BULK = {"deltsSide": 1.45, "deltsFront": 1.35, "deltsRear": 1.35, "biceps": 1.25, "brachialis": 1.2,
         "tricepsLong": 1.3, "tricepsLateralMedial": 1.3, "chestUpper": 1.2, "chestMid": 1.25, "chestLower": 1.2,
-        "lats": 1.4, "trapsUpper": 1.3, "trapsMidLower": 1.2, "quads": 1.35, "hamstrings": 1.3, "adductors": 1.2,
-        "calvesGastrocnemius": 1.25, "calvesSoleus": 1.2, "forearmFlexors": 1.25, "forearmExtensors": 1.25,
-        "obliques": 1.2, "absRectus": 1.15, "neck": 1.2, "rotatorCuff": 1.2, "teresMajor": 1.2}
+        "lats": 1.5, "trapsUpper": 1.6, "trapsMidLower": 1.2, "quads": 1.35, "hamstrings": 1.3, "adductors": 1.2,
+        "calvesGastrocnemius": 1.45, "calvesSoleus": 1.35, "forearmFlexors": 1.4, "forearmExtensors": 1.4,
+        "obliques": 1.4, "absRectus": 1.15, "neck": 1.2, "rotatorCuff": 1.2, "teresMajor": 1.2}
 
 
 def patch_grid(p):
@@ -400,7 +407,7 @@ def grid_tris(rows, cols, wrap):
     return np.array(tris, np.int64)
 
 
-SKIN = {"head", "jaw", "hand", "foot", "heel", "thumb", "finger0", "finger1", "finger2", "finger3"}
+SKIN = {"head", "jaw", "face", "brow", "nose", "chin", "cheek", "ear", "hand", "foot", "heel", "thumb", "finger0", "finger1", "finger2", "finger3"}
 
 
 def build():
