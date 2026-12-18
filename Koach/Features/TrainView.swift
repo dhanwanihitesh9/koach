@@ -37,6 +37,8 @@ struct LiveWorkoutView: View {
     @State private var restEnds: Date?
     @State private var restTotal = 90
     @State private var nextUp = ""
+    @State private var nextCue = ""
+    @State private var voiceOn = VoiceCoach.enabled
     @State private var motivation = Library.motivation.randomElement() ?? ""
     @State private var tipFor: ExerciseEntry?
     @State private var showAsk = false
@@ -72,6 +74,8 @@ struct LiveWorkoutView: View {
                         WorkoutAlarms.cancel(session)
                         withAnimation { session.status = .inProgress; session.startedAt = .now }
                         Haptics.heavy()
+                        VoiceCoach.shared.say("Let's go. " + VoiceCoach.cue(for: currentSet, unit: profile.unit))
+                        WidgetSync.refresh(context)
                     } label: {
                         Label("Start session", systemImage: "play.fill").frame(maxWidth: .infinity)
                     }
@@ -113,14 +117,32 @@ struct LiveWorkoutView: View {
         .overlay(alignment: .bottom) {
             if let restEnds {
                 RestTimerView(endsAt: restEnds, total: restTotal, nextUp: nextUp,
-                              onAdd: { self.restEnds = restEnds.addingTimeInterval(15); restTotal += 15
-                                       Reminders.restDone(in: Int(restEnds.addingTimeInterval(15).timeIntervalSinceNow), next: nextUp) },
-                              onSkip: { self.restEnds = nil; Reminders.cancelRest() })
+                              onAdd: {
+                                  let ends = restEnds.addingTimeInterval(15)
+                                  self.restEnds = ends; restTotal += 15
+                                  Reminders.restDone(in: Int(ends.timeIntervalSinceNow), next: nextUp)
+                                  RestActivity.start(session: session, endsAt: ends, total: restTotal, nextUp: nextUp)
+                              },
+                              onSkip: { self.restEnds = nil; Reminders.cancelRest(); RestActivity.end() },
+                              onCountdown: { left in
+                                  if left == 10 && restTotal > 20 { VoiceCoach.shared.say("Ten seconds.") }
+                                  if left == 0 { VoiceCoach.shared.say("Go. " + nextCue) }
+                              })
                     .padding()
                     .transition(.move(edge: .bottom).combined(with: .opacity))
             }
         }
         .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                Button {
+                    voiceOn.toggle()
+                    VoiceCoach.enabled = voiceOn
+                    Haptics.tap()
+                } label: {
+                    Label(voiceOn ? "Mute spoken cues" : "Turn on spoken cues",
+                          systemImage: voiceOn ? "speaker.wave.2.fill" : "speaker.slash")
+                }
+            }
             ToolbarItem(placement: .topBarTrailing) {
                 Button { showAsk = true } label: { Label("Ask coach", systemImage: "bubble.left.and.text.bubble.right") }
             }
@@ -204,6 +226,7 @@ struct LiveWorkoutView: View {
         withAnimation(.snappy) { motivation = motivationLines.randomElement() ?? motivation }
 
         let next = currentSet
+        nextCue = VoiceCoach.cue(for: next, unit: profile.unit)
         if let next, let e = next.exercise {
             let label = next.isWarmup ? "warm-up" : "set \((e.workingSets.firstIndex { $0 === next } ?? 0) + 1)"
             nextUp = "\(e.name), \(label)"
@@ -217,13 +240,21 @@ struct LiveWorkoutView: View {
         let partnerNext: Bool = !set.isWarmup && group.letter != nil && nextInGroup && nextExercise !== exercise && !lastInGroup
         if partnerNext {
             Haptics.tap()
+            VoiceCoach.shared.say("Superset. " + nextCue)
             return
         }
         let rest = set.isWarmup ? (set.restSeconds ?? 60) : (set.restSeconds ?? exercise.restSeconds)
-        guard next != nil else { return }
+        guard next != nil else {
+            VoiceCoach.shared.say(nextCue)
+            RestActivity.end()
+            return
+        }
         restTotal = rest
-        withAnimation(.spring) { restEnds = .now.addingTimeInterval(TimeInterval(rest)) }
+        let ends = Date.now.addingTimeInterval(TimeInterval(rest))
+        withAnimation(.spring) { restEnds = ends }
         Reminders.restDone(in: rest, next: nextUp)
+        RestActivity.start(session: session, endsAt: ends, total: rest, nextUp: nextUp)
+        VoiceCoach.shared.say(VoiceCoach.restLine(rest))
     }
 
     private func finish() async {
@@ -232,6 +263,7 @@ struct LiveWorkoutView: View {
         session.status = .completed
         restEnds = nil
         Reminders.cancelRest()
+        RestActivity.end()
         if session.stretches.isEmpty { session.stretches = Library.stretches(forFocus: session.focus) }
         Haptics.heavy()
         showStretches = true
@@ -240,6 +272,7 @@ struct LiveWorkoutView: View {
                                       symbol: "flag.checkered")
         session.musclesWorkedData = try? JSONEncoder().encode(
             MuscleStats.volume([session], from: .distantPast, to: .distantFuture).keys.map(\.rawValue))
+        WidgetSync.refresh(context)
         await recordHealth()
         if settings.isConfigured {
             let previous = history.filter { $0.status == .completed && $0.persistentModelID != session.persistentModelID }
@@ -422,6 +455,8 @@ struct RestTimerView: View {
     let nextUp: String
     var onAdd: () -> Void
     var onSkip: () -> Void
+    /// Called with the whole seconds left each time it changes, for spoken cues.
+    var onCountdown: (Int) -> Void = { _ in }
 
     var body: some View {
         TimelineView(.periodic(from: .now, by: 0.25)) { ctx in
@@ -442,6 +477,7 @@ struct RestTimerView: View {
             }
             .card()
             .onChange(of: left == 0) { _, finished in if finished { Haptics.heavy() } }
+            .onChange(of: Int(left.rounded(.up))) { _, seconds in onCountdown(seconds) }
         }
     }
 }

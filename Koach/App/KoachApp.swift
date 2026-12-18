@@ -70,6 +70,14 @@ struct RootView: View {
         }
         .overlay { CelebrationOverlay() }
         .onOpenURL { url in
+            if url.scheme == "koach" {
+                switch url.host() {
+                case "train": selection = .train
+                case "food": selection = .food
+                default: selection = .today
+                }
+                return
+            }
             guard url.pathExtension.lowercased() == "koachcard" || url.isFileURL else { return }
             if let name = FriendStore.importFile(url, into: context) {
                 Celebrations.shared.celebrate("\(name) added", subtitle: "Their card is on your Friends leaderboard.", symbol: "person.2.fill")
@@ -77,6 +85,7 @@ struct RootView: View {
         }
         .onChange(of: scenePhase, initial: true) { _, phase in
             if phase == .active { handleAlarmButtons() }
+            if phase != .inactive { WidgetSync.refresh(context) }
         }
     }
 
