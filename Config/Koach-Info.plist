@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>NSHealthShareUsageDescription</key>
+	<string>Koach reads your sleep, heart rate, HRV, resting heart rate, workouts and active energy to score your daily readiness and shape each plan. This data stays on your iPhone.</string>
+	<key>NSHealthUpdateUsageDescription</key>
+	<string>Koach saves the strength workouts you finish to Apple Health.</string>
+</dict>
+</plist>
