@@ -118,6 +118,8 @@ struct HealthSetupSection: View {
 // MARK: - Privacy and disclaimer
 
 enum PrivacyText {
+    static let policyURL = URL(string: "https://hiteshdhanwani.com/koach/privacy/")!
+    static let supportURL = URL(string: "https://hiteshdhanwani.com/koach/support/")!
     static let disclaimer = "Koach gives general fitness and nutrition guidance, not medical advice. Check with a doctor before starting a new training or diet plan, especially with an injury or health condition. Stop any exercise that causes pain."
 
     struct Point: Hashable { var symbol: String; var title: String; var text: String }
@@ -153,6 +155,10 @@ struct PrivacyView: View {
             }
             Section("Not medical advice") {
                 Text(PrivacyText.disclaimer).font(.callout)
+            }
+            Section {
+                Link(destination: PrivacyText.policyURL) { Label("Full privacy policy", systemImage: "doc.text") }
+                Link(destination: PrivacyText.supportURL) { Label("Help and support", systemImage: "questionmark.bubble") }
             }
         }
         .navigationTitle("Privacy")
