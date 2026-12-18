@@ -1,31 +1,16 @@
 import SwiftUI
 
 /// A 360° photo layer built from reference renders of the muscle figure.
-/// Drag sideways to turn the figure; neighbouring frames cross-fade so the turn feels continuous.
-/// The renders cover the front and back; the side views between them are bridged by a cross-fade,
-/// and some frames are mirrored to fill the other half of the turn.
+/// Drag sideways to turn the figure. The frames come from docs/anatomy/turntable.py: the reference shots in
+/// turning order with optical-flow in-between frames, so neighbouring views morph instead of jumping. The shots
+/// have no side views, so the front/back change is bridged by narrowing the figure mid-turn.
 struct PhotoTurntableView: View {
-    /// One frame on the turntable: an image in the asset catalog, optionally flipped left to right.
-    struct Frame { let asset: Int; let mirrored: Bool }
-
-    /// Frames in turning order, spread evenly around the circle.
-    /// Asset numbers match `Assets.xcassets/Turntable/turntable-NN` (see docs/anatomy/turntable.py).
-    static let frames: [Frame] = [
-        // Front, from slightly left of centre through to a right three-quarter view.
-        .init(asset: 10, mirrored: false), .init(asset: 9, mirrored: false), .init(asset: 3, mirrored: false),
-        .init(asset: 0, mirrored: false), .init(asset: 2, mirrored: false), .init(asset: 6, mirrored: false),
-        .init(asset: 1, mirrored: false), .init(asset: 5, mirrored: false), .init(asset: 4, mirrored: false),
-        .init(asset: 8, mirrored: false), .init(asset: 7, mirrored: false),
-        // Back, from the right three-quarter round to the left.
-        .init(asset: 14, mirrored: false), .init(asset: 11, mirrored: false), .init(asset: 13, mirrored: false),
-        .init(asset: 15, mirrored: false), .init(asset: 12, mirrored: false), .init(asset: 14, mirrored: true),
-        // Mirrored front three-quarters to close the circle.
-        .init(asset: 7, mirrored: true), .init(asset: 8, mirrored: true),
-    ]
-    static let frontIndex = 3.0
-    static let backIndex = 13.0
+    /// Frames in turning order (`Assets.xcassets/Turntable/turntable-NNN`), spread evenly around the circle.
+    static let frameCount = 76
+    static let frontIndex = 12.0
+    static let backIndex = 52.0
     /// Points of horizontal drag per frame.
-    private let pointsPerFrame: CGFloat = 16
+    private let pointsPerFrame: CGFloat = 5
 
     @State private var position = PhotoTurntableView.frontIndex
     @State private var dragStart: Double?
@@ -33,7 +18,7 @@ struct PhotoTurntableView: View {
     @State private var zoomStart: CGFloat?
     @State private var spinning = false
 
-    private var count: Int { Self.frames.count }
+    private var count: Int { Self.frameCount }
 
     var body: some View {
         ZStack(alignment: .bottom) {
@@ -50,7 +35,7 @@ struct PhotoTurntableView: View {
             guard spinning else { return }
             while !Task.isCancelled {
                 try? await Task.sleep(for: .milliseconds(33))
-                position += 0.06
+                position += 0.25
             }
         }
         .accessibilityElement(children: .contain)
@@ -74,7 +59,7 @@ struct PhotoTurntableView: View {
                 dragStart = nil
                 // A little momentum so a flick keeps turning.
                 let fling = Double(value.predictedEndTranslation.width - value.translation.width) / Double(pointsPerFrame)
-                withAnimation(.easeOut(duration: 0.5)) { position -= max(-3, min(3, fling * 0.4)) }
+                withAnimation(.easeOut(duration: 0.5)) { position -= max(-12, min(12, fling * 0.4)) }
             }
     }
 
@@ -140,25 +125,24 @@ private struct TurntableFigure: View, Animatable {
     }
 
     var body: some View {
-        let frames = PhotoTurntableView.frames
-        let n = Double(frames.count)
+        let count = PhotoTurntableView.frameCount
+        let n = Double(count)
         let wrapped = (position.truncatingRemainder(dividingBy: n) + n).truncatingRemainder(dividingBy: n)
-        let i0 = Int(wrapped) % frames.count
-        let i1 = (i0 + 1) % frames.count
+        let i0 = Int(wrapped) % count
+        let i1 = (i0 + 1) % count
         let t = wrapped - Double(i0)
         return ZStack {
-            frameImage(frames[i0])
-            frameImage(frames[i1]).opacity(t)
+            frameImage(i0)
+            frameImage(i1).opacity(t)
         }
     }
 
-    private func frameImage(_ frame: PhotoTurntableView.Frame) -> some View {
-        let name = String(format: "turntable-%02d", frame.asset)
+    private func frameImage(_ index: Int) -> some View {
+        let name = String(format: "turntable-%03d", index)
         return Image(name)
             .resizable()
             .scaledToFit()
             .mask(Image(name + "-mask").resizable().scaledToFit())
-            .scaleEffect(x: frame.mirrored ? -1 : 1, y: 1)
             .accessibilityHidden(true)
     }
 }
