@@ -23,6 +23,7 @@ struct KoachApp: App {
             BodyCheckIn.self,
             FoodEntry.self,
             BodyMeasurement.self,
+            Friend.self,
         ])
     }
 }
@@ -33,6 +34,7 @@ struct RootView: View {
     @Environment(\.scenePhase) private var scenePhase
     @Query(sort: \WorkoutSession.date, order: .reverse) private var sessions: [WorkoutSession]
     @State private var alarmSession: WorkoutSession?
+    @Environment(\.modelContext) private var context
 
     var body: some View {
         TabView(selection: $selection) {
@@ -60,6 +62,12 @@ struct RootView: View {
             WorkoutAlarmSheet(session: s) { selection = .plan; PlanJump.request(s.date) }
         }
         .overlay { CelebrationOverlay() }
+        .onOpenURL { url in
+            guard url.pathExtension.lowercased() == "koachcard" || url.isFileURL else { return }
+            if let name = FriendStore.importFile(url, into: context) {
+                Celebrations.shared.celebrate("\(name) added", subtitle: "Their card is on your Friends leaderboard.", symbol: "person.2.fill")
+            }
+        }
         .onChange(of: scenePhase, initial: true) { _, phase in
             if phase == .active { handleAlarmButtons() }
         }

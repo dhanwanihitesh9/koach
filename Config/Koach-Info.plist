@@ -10,5 +10,50 @@
 	<string>Koach sets a workout alarm an hour before each session you schedule, with snooze, postpone and replan.</string>
 	<key>NSCameraUsageDescription</key>
 	<string>Take a photo of your meal so the coach can estimate its calories and macros, or a progress photo for your body review. Photos stay on your iPhone.</string>
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>Koach finds friends nearby so you can swap discipline cards directly, phone to phone.</string>
+	<key>NSBonjourServices</key>
+	<array>
+		<string>_koach-card._tcp</string>
+		<string>_koach-card._udp</string>
+	</array>
+	<key>UTExportedTypeDeclarations</key>
+	<array>
+		<dict>
+			<key>UTTypeIdentifier</key>
+			<string>app.koach.friendcard</string>
+			<key>UTTypeDescription</key>
+			<string>Koach friend card</string>
+			<key>UTTypeConformsTo</key>
+			<array>
+				<string>public.json</string>
+				<string>public.data</string>
+			</array>
+			<key>UTTypeTagSpecification</key>
+			<dict>
+				<key>public.filename-extension</key>
+				<array>
+					<string>koachcard</string>
+				</array>
+			</dict>
+		</dict>
+	</array>
+	<key>CFBundleDocumentTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleTypeName</key>
+			<string>Koach friend card</string>
+			<key>CFBundleTypeRole</key>
+			<string>Viewer</string>
+			<key>LSHandlerRank</key>
+			<string>Owner</string>
+			<key>LSItemContentTypes</key>
+			<array>
+				<string>app.koach.friendcard</string>
+			</array>
+		</dict>
+	</array>
+	<key>LSSupportsOpeningDocumentsInPlace</key>
+	<false/>
 </dict>
 </plist>
