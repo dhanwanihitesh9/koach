@@ -205,6 +205,33 @@ struct BodyView: View {
                     Label("Share with my coach", systemImage: "square.and.arrow.up")
                 }
             }
+            if !latest.suggestedLagging.isEmpty {
+                let current = profile.lagging
+                let suggested = latest.suggestedLagging
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("Bring up next block").font(.subheadline.bold())
+                    Text(suggested.map(\.label).joined(separator: ", ")).font(.callout)
+                    if Set(suggested) == current {
+                        Label("Your planner is prioritising these", systemImage: "checkmark.circle.fill")
+                            .font(.caption.bold()).foregroundStyle(.green)
+                    } else {
+                        Button {
+                            var p = ProfileStore.load()
+                            p.laggingMuscles = suggested.map(\.rawValue)
+                            ProfileStore.save(p)
+                            profile = p
+                            Haptics.success()
+                        } label: { Label("Prioritise these in my plans", systemImage: "target") }
+                        .buttonStyle(.bordered)
+                    }
+                }
+                .padding(10)
+                .background(Theme.accent2.opacity(0.1), in: .rect(cornerRadius: 12))
+            }
+            if latest.hasPhotos {
+                Text("Monthly photo review: the coach compares today's photos with your first ones and updates the notes your planner reads.")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
             if assessing { LoadingCoach(text: "Coach is comparing your measurements and photos…") }
             Button { Task { await assess(latest) } } label: {
                 Label(latest.aiAssessment == nil ? "Assess my progress" : "Re-assess", systemImage: "sparkles")
@@ -267,6 +294,7 @@ struct BodyView: View {
             let result = try await CoachService(settings: settings).bodyAssessment(
                 measurements: Array(measurements.prefix(8)), checkIns: Array(checkIns.prefix(7)))
             latest.aiAssessment = result.assessment
+            latest.suggestedLagging = (result.laggingMuscles ?? []).compactMap(Muscle.init(rawValue:))
             if let notes = result.coachNotes, !notes.isEmpty {
                 var p = ProfileStore.load()
                 p.coachNotes = notes
