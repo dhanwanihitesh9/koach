@@ -76,6 +76,7 @@ struct LiveWorkoutView: View {
                         Haptics.heavy()
                         VoiceCoach.shared.say("Let's go. " + VoiceCoach.cue(for: currentSet, unit: profile.unit))
                         WidgetSync.refresh(context)
+                        WatchLink.shared.push()
                     } label: {
                         Label("Start session", systemImage: "play.fill").frame(maxWidth: .infinity)
                     }
@@ -150,6 +151,7 @@ struct LiveWorkoutView: View {
         .sheet(item: $tipFor) { e in TipSheet(exercise: e) .presentationDetents([.medium, .large]) }
         .sheet(isPresented: $showAsk) { AskCoachView(session: session) }
         .sheet(isPresented: $showStretches) { StretchView(session: session) }
+        .onAppear { WatchLink.shared.push() }
         .onAppear { profile = ProfileStore.load() }
     }
 
@@ -219,6 +221,7 @@ struct LiveWorkoutView: View {
     }
 
     private func setDone(_ set: SetEntry, in exercise: ExerciseEntry, group: ExerciseGroup) {
+        defer { WatchLink.shared.push() }
         set.done.toggle()
         set.completedAt = set.done ? .now : nil
         guard set.done else { return }
@@ -273,6 +276,7 @@ struct LiveWorkoutView: View {
         session.musclesWorkedData = try? JSONEncoder().encode(
             MuscleStats.volume([session], from: .distantPast, to: .distantFuture).keys.map(\.rawValue))
         WidgetSync.refresh(context)
+        WatchLink.shared.push()
         await recordHealth()
         if settings.isConfigured {
             let previous = history.filter { $0.status == .completed && $0.persistentModelID != session.persistentModelID }
