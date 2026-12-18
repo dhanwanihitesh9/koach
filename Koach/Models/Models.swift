@@ -216,6 +216,7 @@ final class FoodEntry {
     var protein: Double
     var carbs: Double
     var fat: Double
+    var fiber: Double?
     @Attribute(.externalStorage) var photo: Data?
     var aiNote: String?
 
@@ -500,6 +501,13 @@ final class BodyMeasurement {
     @Attribute(.externalStorage) var sidePhoto: Data?
     @Attribute(.externalStorage) var backPhoto: Data?
     var aiAssessment: String?
+    /// Muscles the body review suggests bringing up (raw values of Muscle), until the athlete applies them.
+    var suggestedLaggingData: Data?
+
+    var suggestedLagging: [Muscle] {
+        get { suggestedLaggingData.flatMap { try? JSONDecoder().decode([String].self, from: $0) }?.compactMap(Muscle.init(rawValue:)) ?? [] }
+        set { suggestedLaggingData = try? JSONEncoder().encode(newValue.map(\.rawValue)) }
+    }
 
     init(date: Date = .now, notes: String = "") {
         self.date = date

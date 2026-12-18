@@ -8,5 +8,7 @@
 	<string>Koach saves the strength workouts you finish to Apple Health.</string>
 	<key>NSAlarmKitUsageDescription</key>
 	<string>Koach sets a workout alarm an hour before each session you schedule, with snooze, postpone and replan.</string>
+	<key>NSCameraUsageDescription</key>
+	<string>Take a photo of your meal so the coach can estimate its calories and macros, or a progress photo for your body review. Photos stay on your iPhone.</string>
 </dict>
 </plist>

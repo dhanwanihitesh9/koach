@@ -10,6 +10,7 @@ struct FoodDTO: Codable {
         var protein: Double
         var carbs: Double
         var fat: Double
+        var fiber: Double?
     }
     var items: [Item]
     var note: String?
@@ -170,6 +171,7 @@ struct CoachService {
     struct BodyAssessmentDTO: Codable {
         var assessment: String
         var coachNotes: String?
+        var laggingMuscles: [String]?
     }
 
     func bodyAssessment(measurements: [BodyMeasurement], checkIns: [BodyCheckIn]) async throws -> BodyAssessmentDTO {
@@ -198,8 +200,11 @@ struct CoachService {
         never mean); whether calories or training should change; one recovery note.
         In "coachNotes": rewrite the running notes about me (under 120 words) keeping what still matters from \
         the existing notes and adding what you learned today: strengths, lagging areas, posture issues, \
-        recovery patterns, what works for me.
-        Return JSON: {"assessment": "...", "coachNotes": "..."}
+        recovery patterns, what works for me. These notes go straight into my workout planner.
+        In "laggingMuscles": if photos are attached, up to 4 muscles that look underdeveloped or out of balance \
+        compared with the rest of my body, using only these ids: \(Muscle.headline.map(\.rawValue).joined(separator: ", ")). \
+        Empty if nothing stands out or there are no photos.
+        Return JSON: {"assessment": "...", "coachNotes": "...", "laggingMuscles": ["deltsRear"]}
         """
         var msg = AIMessage(role: .user, text: prompt)
         msg.imagesJPEG = images
@@ -214,7 +219,7 @@ struct CoachService {
         let prompt = """
         Estimate the nutrition of this food. Description: \(text.isEmpty ? "see photo" : text).
         Split it into separate items. Be realistic about portion sizes. Return JSON:
-        {"items": [{"name": "Grilled chicken breast, 150 g", "calories": 248, "protein": 46, "carbs": 0, "fat": 5}],
+        {"items": [{"name": "Grilled chicken breast, 150 g", "calories": 248, "protein": 46, "carbs": 0, "fat": 5, "fiber": 0}],
          "note": "one short tip about this meal for the athlete's goal"}
         """
         var msg = AIMessage(role: .user, text: prompt)
