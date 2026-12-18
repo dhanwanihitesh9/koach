@@ -37,7 +37,7 @@ struct PlanView: View {
                 VStack(alignment: .leading, spacing: 16) {
                     weekStrip
                     if let s = sessionForDay {
-                        SessionEditor(session: s, unit: profile.unit, notes: planNotes, context: { planContext(for: s.date) },
+                        SessionEditor(session: s, unit: profile.unit, notes: planNotes, planContext: { planContext(for: s.date) },
                                       onSkip: { skipTarget = s })
                     } else {
                         planner
@@ -182,7 +182,7 @@ struct SessionEditor: View {
     @Bindable var session: WorkoutSession
     let unit: WeightUnit
     var notes: [String] = []
-    var context planContext: () -> PlanContext
+    var planContext: () -> PlanContext
     var onSkip: () -> Void
     @Environment(\.modelContext) private var context
     @State private var editing: ExerciseEntry?
