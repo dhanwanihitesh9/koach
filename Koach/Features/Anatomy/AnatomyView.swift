@@ -9,7 +9,7 @@ struct AnatomyView: View {
     @State private var selected: Muscle?
     @State private var profile = ProfileStore.load()
 
-    enum Style: String, CaseIterable, Identifiable { case map = "Map", body3D = "3D body"; var id: String { rawValue } }
+    enum Style: String, CaseIterable, Identifiable { case map = "Map", body3D = "3D body", photo = "360 photo"; var id: String { rawValue } }
 
     private var states: [MuscleState] { MuscleStats.states(sessions) }
     private var month: [Muscle: Double] {
@@ -32,8 +32,10 @@ struct AnatomyView: View {
             VStack(alignment: .leading, spacing: 16) {
                 Picker("View", selection: $style) { ForEach(Style.allCases) { Text($0.rawValue).tag($0) } }
                     .pickerStyle(.segmented)
-                Picker("Colour by", selection: $mode) { ForEach(BodyMapMode.allCases) { Text($0.rawValue).tag($0) } }
-                    .pickerStyle(.segmented)
+                if style != .photo {
+                    Picker("Colour by", selection: $mode) { ForEach(BodyMapMode.allCases) { Text($0.rawValue).tag($0) } }
+                        .pickerStyle(.segmented)
+                }
                 Group {
                     switch style {
                     case .map:
@@ -44,11 +46,19 @@ struct AnatomyView: View {
                     case .body3D:
                         Body3DView(highlights: highlights, selected: $selected)
                             .frame(height: 540)
+                    case .photo:
+                        PhotoTurntableView()
+                            .frame(height: 540)
                     }
                 }
                 .frame(maxWidth: .infinity)
                 .card()
-                legend
+                if style == .photo {
+                    Text("Reference photos. Drag to turn the figure. Training colours show on the Map and 3D body.")
+                        .font(.caption).foregroundStyle(.secondary)
+                } else {
+                    legend
+                }
                 if mode == .load { LoadEvennessCard(ratios: loadRatios) }
                 if let selected { MuscleDetailCard(muscle: selected, state: states.first { $0.muscle == selected },
                                                    monthSets: month[selected] ?? 0, loadRatio: loadRatios[selected] ?? 0) }
