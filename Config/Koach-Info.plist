@@ -6,5 +6,7 @@
 	<string>Koach reads your sleep, heart rate, HRV, resting heart rate, workouts and active energy to score your daily readiness and shape each plan. This data stays on your iPhone.</string>
 	<key>NSHealthUpdateUsageDescription</key>
 	<string>Koach saves the strength workouts you finish to Apple Health.</string>
+	<key>NSAlarmKitUsageDescription</key>
+	<string>Koach sets a workout alarm an hour before each session you schedule, with snooze, postpone and replan.</string>
 </dict>
 </plist>

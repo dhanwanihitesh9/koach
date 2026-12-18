@@ -69,6 +69,7 @@ struct LiveWorkoutView: View {
                 if session.status == .locked {
                     if !session.warmup.isEmpty { Label(session.warmup, systemImage: "flame").font(.callout).card() }
                     Button {
+                        WorkoutAlarms.cancel(session)
                         withAnimation { session.status = .inProgress; session.startedAt = .now }
                         Haptics.heavy()
                     } label: {
@@ -234,6 +235,9 @@ struct LiveWorkoutView: View {
         if session.stretches.isEmpty { session.stretches = Library.stretches(forFocus: session.focus) }
         Haptics.heavy()
         showStretches = true
+        let late = (session.startedAt ?? session.date).timeIntervalSince(session.date) > DisciplineEngine.Points.lateAfter
+        Celebrations.shared.celebrate("Session done", subtitle: "+\(late ? DisciplineEngine.Points.late : DisciplineEngine.Points.onTime) discipline points. Now stretch it out.",
+                                      symbol: "flag.checkered")
         session.musclesWorkedData = try? JSONEncoder().encode(
             MuscleStats.volume([session], from: .distantPast, to: .distantFuture).keys.map(\.rawValue))
         await recordHealth()

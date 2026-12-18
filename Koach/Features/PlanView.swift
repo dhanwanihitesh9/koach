@@ -47,10 +47,17 @@ struct PlanView: View {
                 .padding()
             }
             .navigationTitle("Plan")
-            .onAppear { profile = ProfileStore.load() }
+            .onAppear {
+                profile = ProfileStore.load()
+                if let day = PlanJump.take() { selectedDay = day }
+            }
+            .onChange(of: PlanJump.shared.day) { _, _ in
+                if let day = PlanJump.take() { selectedDay = day }
+            }
             .alert("Skip this session?", isPresented: Binding(get: { skipTarget != nil }, set: { if !$0 { skipTarget = nil } })) {
                 TextField("Reason (your coach will ask)", text: $skipReason)
                 Button("Skip", role: .destructive) {
+                    if let s = skipTarget { WorkoutAlarms.cancel(s) }
                     skipTarget?.status = .skipped
                     skipTarget?.skipReason = skipReason.isEmpty ? "No reason given" : skipReason
                     skipReason = ""
@@ -243,7 +250,10 @@ struct SessionEditor: View {
             } else if session.status == .locked {
                 Label("Scheduled for \(session.date.formatted(date: .abbreviated, time: .shortened))", systemImage: "alarm")
                     .font(.callout.bold())
-                Button("Change the plan") { session.status = .planned }
+                Button("Change the plan") {
+                    WorkoutAlarms.cancel(session)
+                    session.status = .planned
+                }
             }
             HStack {
                 ShareLink(item: ShareFormatter.routine(session, unit: unit)) {
@@ -502,13 +512,13 @@ struct AcceptPlanSheet: View {
                 Section {
                     DatePicker("Workout time", selection: $date, in: Calendar.current.startOfDay(for: .now)..., displayedComponents: [.date, .hourAndMinute])
                 } footer: {
-                    Text("Koach reminds you an hour before. Missing a scheduled workout costs discipline points.")
+                    Text("Koach sets an alarm an hour before, with snooze, postpone and replan. Missing a scheduled workout costs discipline points.")
                 }
                 Section {
                     Button {
                         session.date = date
                         withAnimation(.bouncy) { session.status = .locked }
-                        Reminders.scheduleWorkout(session)
+                        Task { await WorkoutAlarms.schedule(session) }
                         Haptics.success()
                         dismiss()
                     } label: {

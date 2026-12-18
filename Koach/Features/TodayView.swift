@@ -11,6 +11,7 @@ struct TodayView: View {
     @State private var profile = ProfileStore.load()
     @State private var showCheckIn = false
     @State private var showSettings = false
+    @State private var alarmFor: WorkoutSession?
     @State private var report: String?
     @State private var reportLoading = false
     @State private var error: String?
@@ -25,6 +26,7 @@ struct TodayView: View {
     }
     private var streak: Int { Stats.weekStreak(sessions) }
     private var health: HealthService { HealthService.shared }
+    private var discipline: DisciplineReport { DisciplineEngine.compute(sessions: sessions, profile: profile) }
     private var readiness: DailyReadiness? {
         DailyReadiness.compute(health: health.snapshot, checkIn: checkIns.first, profile: profile)
     }
@@ -40,6 +42,7 @@ struct TodayView: View {
                     ReadinessCard(readiness: readiness, healthEnabled: health.enabled,
                                   onCheckIn: { showCheckIn = true },
                                   onConnectHealth: { Task { await health.requestAccess() } })
+                    DisciplineCard(report: discipline)
                     HStack(spacing: 12) {
                         StatTile(title: "Week streak", value: "\(streak)", symbol: "flame.fill")
                         StatTile(title: "This week", value: "\(thisWeekDone)/\(profile.trainingDays.count)",
@@ -61,9 +64,13 @@ struct TodayView: View {
                 }
             }
             .sheet(isPresented: $showCheckIn) { CheckInView() }
+            .sheet(item: $alarmFor) { s in WorkoutAlarmSheet(session: s) { selection = .plan; PlanJump.request(s.date) } }
             .sheet(isPresented: $showSettings, onDismiss: { profile = ProfileStore.load() }) { SettingsView() }
             .onAppear { profile = ProfileStore.load() }
-            .task { await health.refresh() }
+            .task {
+                await health.refresh()
+                Celebrations.shared.checkBadges(discipline)
+            }
             .refreshable { await health.refresh() }
         }
     }
@@ -98,6 +105,12 @@ struct TodayView: View {
                     Label("\(s.totalSets) sets", systemImage: "square.stack.3d.up")
                 }
                 .font(.footnote)
+                if s.status == .locked && s.date > .now {
+                    Button { alarmFor = s } label: {
+                        Label(s.alarmAccepted ? "You're going. Alarm options" : "Snooze, postpone or replan", systemImage: "alarm")
+                    }
+                    .font(.footnote.bold()).tint(.white)
+                }
                 if s.status == .completed {
                     ShareLink(item: ShareFormatter.result(s, unit: profile.unit)) {
                         Label("Share result", systemImage: "square.and.arrow.up")
