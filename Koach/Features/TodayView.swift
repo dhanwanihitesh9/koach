@@ -27,8 +27,8 @@ struct TodayView: View {
     private var streak: Int { Stats.weekStreak(sessions) }
     private var health: HealthService { HealthService.shared }
     private var discipline: DisciplineReport { DisciplineEngine.compute(sessions: sessions, profile: profile) }
-    private var readiness: Readiness? {
-        Readiness.compute(health: health.snapshot, checkIn: checkIns.first, profile: profile)
+    private var readiness: DailyReadiness? {
+        DailyReadiness.compute(health: health.snapshot, checkIn: checkIns.first, profile: profile)
     }
     private var thisWeekDone: Int {
         sessions.filter { $0.status == .completed && Calendar.current.isDate($0.date, equalTo: .now, toGranularity: .weekOfYear) }.count
