@@ -51,6 +51,45 @@ enum Muscle: String, CaseIterable, Codable, Identifiable, Hashable {
         }
     }
 
+    /// The anatomical muscles behind each training region.
+    var anatomicalName: String {
+        switch self {
+        case .chestUpper: "Pectoralis major, clavicular head"
+        case .chestMid: "Pectoralis major, sternal head"
+        case .chestLower: "Pectoralis major, abdominal head"
+        case .deltsFront: "Deltoid, anterior head"
+        case .deltsSide: "Deltoid, lateral head"
+        case .deltsRear: "Deltoid, posterior head"
+        case .rotatorCuff: "Infraspinatus, teres minor, supraspinatus, subscapularis"
+        case .biceps: "Biceps brachii, long and short heads"
+        case .brachialis: "Brachialis"
+        case .tricepsLong: "Triceps brachii, long head"
+        case .tricepsLateralMedial: "Triceps brachii, lateral and medial heads"
+        case .forearmFlexors: "Brachioradialis and wrist flexors"
+        case .forearmExtensors: "Wrist and finger extensors"
+        case .lats: "Latissimus dorsi"
+        case .trapsUpper: "Trapezius, upper fibres"
+        case .trapsMidLower: "Trapezius, middle and lower fibres"
+        case .rhomboids: "Rhomboid major and minor"
+        case .teresMajor: "Teres major"
+        case .erectors: "Erector spinae"
+        case .absRectus: "Rectus abdominis"
+        case .obliques: "External and internal obliques"
+        case .transverseAbdominis: "Transversus abdominis"
+        case .hipFlexors: "Iliopsoas"
+        case .gluteMax: "Gluteus maximus"
+        case .gluteMedMin: "Gluteus medius and minimus"
+        case .adductors: "Adductor longus, brevis, magnus and gracilis"
+        case .abductorsTfl: "Tensor fasciae latae"
+        case .quads: "Quadriceps: rectus femoris, vastus lateralis, medialis, intermedius"
+        case .hamstrings: "Hamstrings: biceps femoris, semitendinosus, semimembranosus"
+        case .calvesGastrocnemius: "Gastrocnemius, medial and lateral heads"
+        case .calvesSoleus: "Soleus"
+        case .tibialis: "Tibialis anterior"
+        case .neck: "Sternocleidomastoid and deep neck flexors"
+        }
+    }
+
     enum Group: String, CaseIterable, Identifiable {
         case chest = "Chest", shoulders = "Shoulders", arms = "Arms", back = "Back"
         case core = "Core", hips = "Hips", legs = "Legs", neck = "Neck"
@@ -209,6 +248,43 @@ enum MuscleStats {
             }
         }
         return totals
+    }
+
+    /// Training load: every completed session that trains a muscle makes it a little darker
+    /// (primary target 1.0, secondary 0.5, counted once per session however many sets), and each session's
+    /// share fades with a half-life (default 7 days). So a muscle trained often stays dark, one left alone fades
+    /// back to light, and a body trained evenly shows one even shade.
+    static func load(_ sessions: [WorkoutSession], now: Date = .now, halfLifeDays: Double = loadHalfLifeDays) -> [Muscle: Double] {
+        var totals: [Muscle: Double] = [:]
+        let lambda = log(2) / (halfLifeDays * 86_400)
+        for s in sessions where s.status == .completed {
+            let when = s.finishedAt ?? s.date
+            let age = now.timeIntervalSince(when)
+            guard age >= 0, age < 90 * 86_400 else { continue }
+            let decay = exp(-lambda * age)
+            var credit: [Muscle: Double] = [:]
+            for e in s.exercises where e.sets.contains(where: { $0.done && !$0.isWarmup }) {
+                for (m, c) in ExerciseCatalog.credits(forName: e.name, id: e.catalogID, muscleLabel: e.muscle) {
+                    credit[m] = max(credit[m] ?? 0, c)
+                }
+            }
+            for (m, c) in credit { totals[m, default: 0] += c * decay }
+        }
+        return totals
+    }
+
+    static let loadHalfLifeDays = 7.0
+    /// Sessions a week per muscle that count as "fully trained" (research supports about twice a week).
+    static let targetSessionsPerWeek = 2.0
+
+    /// Load against the steady level reached by training a muscle `targetSessionsPerWeek` times a week:
+    /// about 1 means "fully trained", above 1.2 is overreaching, near 0 is untrained or faded.
+    static func loadRatio(_ load: [Muscle: Double]) -> [Muscle: Double] {
+        let meanLifeDays = loadHalfLifeDays / log(2)
+        let steady = targetSessionsPerWeek * meanLifeDays / 7
+        var out: [Muscle: Double] = [:]
+        for (m, l) in load where l > 0.01 { out[m] = l / steady }
+        return out
     }
 
     /// Hours-since-trained rule: <24 h fatigued, 24-48 h recovering, >48 h ready. Poor recovery stretches the windows.

@@ -186,6 +186,7 @@ extension CoachService {
         Carry-forward flags (hard constraints): \(flags.isEmpty ? "none" : flags.joined(separator: "; "))
         Muscle state (effective sets: primary 1, secondary 0.5):
         \(MuscleStats.promptSummary(c.muscleStates, lagging: profile.lagging))
+        4-week balance, average sets per week (bring up the low ones when it fits the split): \(Self.balanceLine(c))
         Recent sessions, newest first (sets are completed weight x reps; "planned" shows overrides):
         \(historyText.isEmpty ? "none yet" : historyText)
         Recent check-ins:
@@ -195,6 +196,14 @@ extension CoachService {
         Exercise library (id | name | equipment | muscles). Use only these ids:
         \(ExerciseCatalog.promptList)
         """
+    }
+
+    static func balanceLine(_ c: PlanContext) -> String {
+        let month = MuscleStats.volume(c.history, from: c.date.addingTimeInterval(-28 * 86_400), to: c.date)
+        guard month.values.reduce(0, +) > 0 else { return "no history yet" }
+        let ranked = Muscle.headline.map { ($0, (month[$0] ?? 0) / 4) }.sorted { $0.1 > $1.1 }
+        let fmt: ((Muscle, Double)) -> String = { "\($0.0.rawValue) \($0.1.clean)" }
+        return "most " + ranked.prefix(4).map(fmt).joined(separator: ", ") + "; least " + ranked.suffix(4).map(fmt).joined(separator: ", ")
     }
 
     /// Plans a new session, validates it, and asks the model once to fix any problems.
