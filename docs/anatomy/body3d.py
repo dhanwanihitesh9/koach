@@ -50,8 +50,8 @@ class Torso:
     # (y, half width a, half depth b, z centre)
     KEYS = [(0.80, 0.0, 0.0, -0.01), (0.808, 0.07, 0.05, -0.01), (0.825, 0.11, 0.072, -0.012),
             (0.86, 0.14, 0.085, -0.012), (0.93, 0.148, 0.088, -0.01), (1.00, 0.14, 0.082, -0.005),
-            (1.08, 0.122, 0.078, 0.0), (1.16, 0.118, 0.08, 0.005), (1.24, 0.128, 0.088, 0.01),
-            (1.32, 0.14, 0.095, 0.012), (1.40, 0.15, 0.095, 0.01), (1.46, 0.148, 0.086, 0.0),
+            (1.08, 0.116, 0.078, 0.0), (1.16, 0.114, 0.08, 0.005), (1.24, 0.128, 0.088, 0.01),
+            (1.32, 0.145, 0.097, 0.012), (1.40, 0.158, 0.097, 0.01), (1.46, 0.158, 0.088, 0.0),
             (1.50, 0.122, 0.074, -0.008), (1.535, 0.088, 0.06, -0.012), (1.57, 0.058, 0.048, -0.012), (1.598, 0.04, 0.038, -0.012),
             (1.612, 0.0, 0.0, -0.012)]
     lo, hi = 0.80, 1.612
@@ -141,28 +141,42 @@ def normals(surf, t, th):
 
 TORSO = Torso()
 NECK = Limb((0, 1.70, 0.0), (0, 1.50, -0.006), [(0, 0.042, 0.046), (0.5, 0.044, 0.046), (1, 0.05, 0.05)])
-UPPER_ARM = Limb((0.19, 1.49, -0.008), (0.228, 1.185, -0.02),
-                 [(0, 0.038, 0.04), (0.15, 0.036, 0.038), (0.5, 0.03, 0.032), (1, 0.026, 0.026)])
-FOREARM = Limb((0.228, 1.185, -0.02), (0.262, 0.94, 0.018),
-               [(0, 0.026, 0.024), (0.3, 0.025, 0.022), (0.65, 0.02, 0.017), (1, 0.019, 0.013)])
+UPPER_ARM = Limb((0.205, 1.49, -0.008), (0.268, 1.195, -0.022),
+                 [(0, 0.042, 0.044), (0.15, 0.04, 0.042), (0.5, 0.034, 0.036), (1, 0.028, 0.028)])
+FOREARM = Limb((0.268, 1.195, -0.022), (0.328, 0.955, 0.018),
+               [(0, 0.029, 0.026), (0.3, 0.028, 0.024), (0.65, 0.021, 0.018), (1, 0.019, 0.013)])
 THIGH = Limb((0.088, 0.93, 0.0), (0.098, 0.50, 0.008),
-             [(0, 0.062, 0.064), (0.3, 0.056, 0.058), (0.7, 0.046, 0.046), (1, 0.04, 0.042)])
+             [(0, 0.066, 0.068), (0.3, 0.06, 0.062), (0.7, 0.048, 0.048), (1, 0.04, 0.042)])
 SHIN = Limb((0.098, 0.50, 0.008), (0.098, 0.085, -0.012),
             [(0, 0.042, 0.042), (0.25, 0.044, 0.046), (0.6, 0.033, 0.033), (1, 0.022, 0.022)])
 HEAD = Blob((0, 1.765, 0.008), (0.082, 0.112, 0.098))
 JAW = Blob((0, 1.695, 0.03), (0.06, 0.045, 0.065), (12, 0, 0))
-SHOULDER = Blob((0.178, 1.472, -0.006), (0.042, 0.042, 0.042))
-HAND = Blob((0.27, 0.868, 0.022), (0.017, 0.07, 0.034), (0, 0, 4))
+SHOULDER = Blob((0.19, 1.472, -0.006), (0.046, 0.046, 0.046))
+HAND = Blob((0.341, 0.905, 0.024), (0.016, 0.048, 0.036), (0, 0, 14))
 FOOT = Blob((0.1, 0.04, 0.035), (0.038, 0.035, 0.11), (0, -4, 0))
 HEEL = Blob((0.098, 0.055, -0.03), (0.03, 0.04, 0.035))
 PATELLA = Blob((0.099, 0.505, 0.05), (0.026, 0.032, 0.014))
+
+
+
+def _hand_point(local):
+    return HAND.c + HAND.R @ np.array(local, float)
+
+
+FINGERS = []
+for k, (zf, length) in enumerate(((0.024, 0.075), (0.008, 0.085), (-0.008, 0.08), (-0.023, 0.065))):
+    base = _hand_point((0.0, -0.042, zf))
+    tip = _hand_point((-0.004, -0.042 - length, zf * 1.05 + 0.006))
+    FINGERS.append(Limb(tuple(base), tuple(tip), [(0, 0.0085, 0.0085), (1, 0.0065, 0.0065)]))
+THUMB = Limb(tuple(_hand_point((0.004, 0.0, 0.03))), tuple(_hand_point((0.0, -0.05, 0.058))),
+             [(0, 0.011, 0.011), (1, 0.0075, 0.0075)])
 
 BASES = [  # name, surface, mirror, rows, cols
     ("torso", TORSO, False, 72, 48), ("neck", NECK, False, 14, 28), ("head", HEAD, False, 22, 32),
     ("jaw", JAW, False, 14, 24), ("shoulder", SHOULDER, True, 12, 18), ("upperArm", UPPER_ARM, True, 32, 24),
     ("forearm", FOREARM, True, 28, 22), ("hand", HAND, True, 14, 18), ("thigh", THIGH, True, 40, 32),
     ("shin", SHIN, True, 40, 28), ("foot", FOOT, True, 14, 20), ("heel", HEEL, True, 10, 14),
-]
+] + [(f"finger{i}", f, True, 8, 8) for i, f in enumerate(FINGERS)] + [("thumb", THUMB, True, 8, 8)]
 
 # ---------------------------------------------------------------- muscles
 # patch(name, region, surface, orient, keys, ...)
@@ -321,7 +335,13 @@ def base_grid(surf, rows, cols):
     return surf.point(tt, hh), True
 
 
-WIDEN_DEG = 3.0
+WIDEN_DEG = 5.0
+# Fuller bellies for an athletic build (proportions studied from sculpt references; shapes are our own).
+BULK = {"deltsSide": 1.45, "deltsFront": 1.35, "deltsRear": 1.35, "biceps": 1.25, "brachialis": 1.2,
+        "tricepsLong": 1.3, "tricepsLateralMedial": 1.3, "chestUpper": 1.2, "chestMid": 1.25, "chestLower": 1.2,
+        "lats": 1.4, "trapsUpper": 1.3, "trapsMidLower": 1.2, "quads": 1.35, "hamstrings": 1.3, "adductors": 1.2,
+        "calvesGastrocnemius": 1.25, "calvesSoleus": 1.2, "forearmFlexors": 1.25, "forearmExtensors": 1.25,
+        "obliques": 1.2, "absRectus": 1.15, "neck": 1.2, "rotatorCuff": 1.2, "teresMajor": 1.2}
 
 
 def patch_grid(p):
@@ -345,6 +365,7 @@ def patch_grid(p):
         pos, ang = M, cross
     else:
         pos, ang = cross, M
+    thick = thick * BULK.get(p["region"], 1.0)
     h = thick[:, None] * np.sin(np.pi * S) ** 0.25 * np.sin(np.pi * W) ** p["soft"]
     for g in p["grooves"]:
         h = h * (1 - 0.6 * np.exp(-((M - g) / 0.007) ** 2))
@@ -379,12 +400,16 @@ def grid_tris(rows, cols, wrap):
     return np.array(tris, np.int64)
 
 
+SKIN = {"head", "jaw", "hand", "foot", "heel", "thumb", "finger0", "finger1", "finger2", "finger3"}
+
+
 def build():
     parts = []
     for name, surf, mirror, rows, cols in BASES:
         pts, wrap = base_grid(surf, rows, cols)
         pts = orient_outward(pts, wrap, surf)
-        parts.append(dict(name=name, region=None, kind="base", mirror=mirror, pts=pts, wrap=wrap))
+        kind = "skin" if name in SKIN else "base"
+        parts.append(dict(name=name, region=None, kind=kind, mirror=mirror, pts=pts, wrap=wrap))
     if True:
         pts, wrap = base_grid(PATELLA, 10, 14)
         parts.append(dict(name="Patella", region=None, kind="tendon", mirror=True, pts=orient_outward(pts, wrap, PATELLA), wrap=wrap))
@@ -416,7 +441,7 @@ def swift(path, parts):
              "        let mirror: Bool", "        let rows: Int", "        let cols: Int", "        let wrap: Bool",
              "        /// Yaw (radians) that turns this part toward the camera, and its centre height.",
              "        let facing: Float", "        let centreY: Float", "        let data: String", "    }",
-             "    enum Kind { case base, muscle, tendon }", "",
+             "    enum Kind { case base, skin, muscle, tendon }", "",
              f"    static let scale: Float = {SCALE:g}", "",
              "    static let parts: [Part] = ["]
     for p in parts:
@@ -448,10 +473,16 @@ def all_meshes(parts):
 
 
 def colour_for(p, scheme):
+    if p["kind"] == "skin" and scheme != "sculpt":
+        return np.array([224, 214, 204.0])
+    if scheme == "sculpt":
+        return np.array([150, 150, 154.0]) if p["kind"] != "base" else np.array([132, 132, 136.0])
     if p["kind"] == "base":
-        return np.array([226, 220, 212.0])
+        return np.array([143, 61, 54.0]) if scheme == "anatomy" else np.array([199, 191, 189.0])
     if p["kind"] == "tendon":
         return np.array([238, 232, 222.0])
+    if scheme == "sculpt":
+        return np.array([150, 150, 154.0]) if p["kind"] != "base" else np.array([128, 128, 132.0])
     if scheme == "anatomy":
         return np.array([196, 86, 74.0]) if p["region"] else np.array([176, 92, 82.0])
     if p["region"] in HIGHLIGHT:
@@ -510,7 +541,7 @@ def render(parts, yaw_deg, W=300, H=620, scheme="training", pitch_deg=0):
 
 def preview(path, parts, scheme="training"):
     from PIL import Image
-    views = [render(parts, y, scheme=scheme) for y in (0, 180, 90, 35)]
+    views = [render(parts, y, W=360, H=740, scheme=scheme, pitch_deg=4) for y in (0, 30, 180, -145)]
     W, H = views[0].size
     out = Image.new("RGB", (W * len(views), H), (246, 246, 246))
     for i, v in enumerate(views):

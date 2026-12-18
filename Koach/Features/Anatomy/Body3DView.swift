@@ -250,7 +250,7 @@ struct Body3DView: View {
     private func handleTap(_ name: String) {
         let bits = name.split(separator: ":")
         guard bits.count == 3, bits[0] == "p", let i = Int(bits[1]), i < Body3DData.parts.count,
-              Body3DData.parts[i].kind != .base else {
+              Body3DData.parts[i].kind != .base, Body3DData.parts[i].kind != .skin else {
             selectedPart = nil
             return
         }
@@ -321,7 +321,7 @@ struct Body3DView: View {
             var opacity: Float = 1
             if isolate, selected != nil || selectedPart != nil {
                 let keep = (region != nil && region == selected) || selectedPart == i
-                opacity = keep ? 1 : (part.kind == .base ? 0.18 : 0.1)
+                opacity = keep ? 1 : (part.kind == .base || part.kind == .skin ? 0.18 : 0.1)
             }
             child.components.set(OpacityComponent(opacity: opacity))
         }
@@ -329,7 +329,11 @@ struct Body3DView: View {
 
     static func restColour(_ part: Body3DData.Part, anatomy: Bool) -> UIColor {
         switch part.kind {
-        case .base: return UIColor(red: 0.90, green: 0.88, blue: 0.85, alpha: 1)
+        case .base:
+            // Slightly darker than the muscles so any gap reads as a groove, not bare skin.
+            return anatomy ? UIColor(red: 0.56, green: 0.24, blue: 0.21, alpha: 1)
+                           : UIColor(red: 0.78, green: 0.75, blue: 0.74, alpha: 1)
+        case .skin: return UIColor(red: 0.88, green: 0.84, blue: 0.80, alpha: 1)
         case .tendon: return UIColor(red: 0.95, green: 0.93, blue: 0.89, alpha: 1)
         case .muscle:
             if anatomy {
@@ -370,7 +374,7 @@ struct MuscleListSheet: View {
     private var rows: [Row] {
         var seen = Set<String>()
         var out: [Row] = []
-        for (i, p) in Body3DData.parts.enumerated() where p.kind != .base && !seen.contains(p.name) {
+        for (i, p) in Body3DData.parts.enumerated() where (p.kind == .muscle || p.kind == .tendon) && !seen.contains(p.name) {
             seen.insert(p.name)
             out.append(Row(id: i, name: p.name, region: p.region.flatMap(Muscle.init(rawValue:)), isTendon: p.kind == .tendon))
         }
