@@ -30,8 +30,9 @@ final class NearbyExchange: NSObject {
 
     init(displayName: String) {
         let name = displayName.isEmpty ? UIDevice.current.name : displayName
-        myPeer = MCPeerID(displayName: String(name.prefix(60)))
-        session = MCSession(peer: myPeer, securityIdentity: nil, encryptionPreference: .required)
+        let peer = MCPeerID(displayName: String(name.prefix(60)))
+        myPeer = peer
+        session = MCSession(peer: peer, securityIdentity: nil, encryptionPreference: .required)
         super.init()
         session.delegate = self
     }
