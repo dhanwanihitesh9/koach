@@ -569,10 +569,27 @@ def build_field(ents):
     return G
 
 
+LEAN = 0.0028  # metres taken off every muscle surface for a leaner, more defined build (not head, hands, feet)
+
+
+def ramp(x, a, b):
+    t = np.clip((x - a) / (b - a), 0, 1)
+    return t * t * (3 - 2 * t)
+
+
+def lean_field(shape):
+    x = LO[0] + VOX * np.arange(shape[0])
+    y = LO[1] + VOX * np.arange(shape[1])
+    X, Y = np.meshgrid(x, y, indexing="ij")
+    keep = (1 - ramp(Y, 1.54, 1.58)) * ramp(Y, 0.09, 0.13) * (1 - ramp(np.abs(X), 0.262, 0.285) * (1 - ramp(Y, 0.86, 0.9)))
+    return (LEAN * keep)[:, :, None].astype(np.float32)
+
+
 def mesh_field(G):
     from skimage.measure import marching_cubes
     import pyfqmr
     from scipy.ndimage import map_coordinates
+    G = G + lean_field(G.shape)
     V, F, _, _ = marching_cubes(G, 0.0, spacing=(VOX, VOX, VOX))
     V = V + LO
     print("marching cubes:", len(V), "verts", len(F), "tris")
@@ -733,6 +750,58 @@ def fibre_attrs(parts, ents):
         out.append(p)
     return out
 
+# Arm pose: the sculpt is built with arms hanging and palms facing the thighs; posing turns it into a relaxed
+# A-pose with the palms forward (like an anatomy figure). Left-side joints; the right side is mirrored.
+SHOULDER = np.array([0.178, 1.432, -0.005])
+ELBOW = np.array([0.228, 1.126, -0.024])
+WRIST = np.array([0.284, 0.868, 0.013])
+ABDUCT_DEG = 12.0
+SUPINATE_DEG = 85.0
+ARM_PARTS = {"Shoulder and arm", "Hand", "Deltoid, anterior head", "Deltoid, lateral head", "Deltoid, posterior head",
+             "Biceps brachii, long head", "Biceps brachii, short head", "Brachialis", "Triceps brachii, long head",
+             "Triceps brachii, lateral head", "Triceps brachii, medial head", "Triceps tendon", "Brachioradialis",
+             "Wrist extensors (extensor carpi radialis, extensor digitorum, extensor carpi ulnaris)",
+             "Wrist flexors (flexor carpi radialis, palmaris longus, flexor carpi ulnaris)"}
+
+
+def rodrigues(axis, ang):
+    """Rotation matrices (n,3,3) about a unit axis by angles ang (n,)."""
+    k = axis / np.linalg.norm(axis)
+    K = np.array([[0, -k[2], k[1]], [k[2], 0, -k[0]], [-k[1], k[0], 0]])
+    c, s_ = np.cos(ang)[:, None, None], np.sin(ang)[:, None, None]
+    return np.eye(3)[None] + s_ * K[None] + (1 - c) * (K @ K)[None]
+
+
+def pose(parts):
+    fore = WRIST - ELBOW
+    u = fore / np.linalg.norm(fore)
+    # supination direction: the palm (facing medial, -x) must end up facing forward (+z)
+    test = rodrigues(u, np.array([math.radians(SUPINATE_DEG)]))[0] @ np.array([-1.0, 0, 0])
+    sup = math.radians(SUPINATE_DEG) * (1 if test[2] > 0 else -1)
+    a = (ELBOW - SHOULDER) / np.linalg.norm(ELBOW - SHOULDER)
+    for p in parts:
+        if p["name"] not in ARM_PARTS:
+            continue
+        M = np.array([1.0 if p["side"] == "L" else -1.0, 1, 1])
+        V, N = p["V"] * M, p["N"] * M
+        # twist the forearm progressively from elbow to wrist; the hand turns fully
+        t = ((V - ELBOW) @ u) / np.linalg.norm(fore)
+        ws = ramp(t, 0.0, 1.0) if p["name"] != "Hand" else np.ones(len(V))
+        R = rodrigues(u, sup * ws)
+        V = np.einsum("nij,nj->ni", R, V - ELBOW) + ELBOW
+        N = np.einsum("nij,nj->ni", R, N)
+        # raise the whole arm sideways about the shoulder; fade out toward the shoulder top and the scapula
+        along = (V - SHOULDER) @ a
+        wa = ramp(along, -0.03, 0.07) * ramp(V[:, 0], 0.13, 0.17)
+        R = rodrigues(np.array([0, 0, 1.0]), math.radians(ABDUCT_DEG) * wa)
+        V = np.einsum("nij,nj->ni", R, V - SHOULDER) + SHOULDER
+        N = np.einsum("nij,nj->ni", R, N)
+        N /= np.linalg.norm(N, axis=1, keepdims=True) + 1e-12
+        p["V"], p["N"] = V * M, N * M
+        n = p["N"].mean(0)
+        p["facing"] = math.atan2(n[0], n[2]); p["centreY"] = float(p["V"][:, 1].mean())
+    return parts
+
 # ---------------------------------------------------------------- Swift export
 
 SCALE = 16000.0
@@ -867,7 +936,7 @@ def render(parts, yaw_deg, W=420, H=860, scheme="sculpt", pitch_deg=3, ratios=No
             uvp = None
         pts = pts.reshape(-1, 3); nrm = nrm.reshape(-1, 3)
         nrm /= np.linalg.norm(nrm, axis=1, keepdims=True) + 1e-12
-        px = ((pts[:, 0] / 0.9 + 0.5) * W).astype(int)
+        px = ((pts[:, 0] / 1.0 + 0.5) * W).astype(int)
         py = ((1.86 - pts[:, 1]) / 1.88 * H).astype(int)
         ok = (px >= 0) & (px < W) & (py >= 0) & (py < H)
         idx = py[ok] * W + px[ok]; z = pts[ok, 2]; nn = nrm[ok]
@@ -903,6 +972,7 @@ def build():
     lab = label(V, ents)
     parts = split(V, F, N, lab, ents)
     parts = fibre_attrs(parts, ents)
+    parts = pose(parts)
     print(len(parts), "parts", round(time.time() - t0, 1), "s")
     return parts
 
