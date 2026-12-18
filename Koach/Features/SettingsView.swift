@@ -10,6 +10,7 @@ struct SettingsView: View {
     @State private var showWeekly = false
     @Environment(\.modelContext) private var context
     @AppStorage(DemoData.flagKey) private var demoLoaded = false
+    @AppStorage(VoiceCoach.enabledKey) private var voiceCues = true
 
     var body: some View {
         @Bindable var settings = settings
@@ -81,9 +82,14 @@ struct SettingsView: View {
 
                 HealthSetupSection()
 
-                Section("Training") {
+                Section {
                     NavigationLink { GymProfilesView() } label: { Label("Gyms and equipment", systemImage: "dumbbell") }
                     Button { showWeekly = true } label: { Label("Weekly check-in", systemImage: "person.wave.2") }
+                    Toggle(isOn: $voiceCues) { Label("Spoken cues during workouts", systemImage: "speaker.wave.2") }
+                } header: {
+                    Text("Training")
+                } footer: {
+                    Text("Koach reads out your rest, a ten-second warning and the next set, and lowers your music while it speaks. The rest timer also shows on the Lock Screen and in the Dynamic Island.")
                 }
 
                 Section {

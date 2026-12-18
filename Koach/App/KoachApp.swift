@@ -6,8 +6,26 @@ import UserNotifications
 struct KoachApp: App {
     @State private var settings = AISettings()
 
+    let container: ModelContainer = {
+        do {
+            return try ModelContainer(for:
+                WorkoutSession.self,
+                ExerciseEntry.self,
+                SetEntry.self,
+                BodyCheckIn.self,
+                FoodEntry.self,
+                BodyMeasurement.self,
+                Friend.self,
+                WaterEntry.self,
+                InjuryEntry.self)
+        } catch {
+            fatalError("Could not open Koach's data store: \(error)")
+        }
+    }()
+
     init() {
         UNUserNotificationCenter.current().delegate = NotificationDelegate.shared
+        WatchLink.shared.activate(container: container)
     }
 
     var body: some Scene {
@@ -16,17 +34,7 @@ struct KoachApp: App {
                 .environment(settings)
                 .tint(Theme.accent)
         }
-        .modelContainer(for: [
-            WorkoutSession.self,
-            ExerciseEntry.self,
-            SetEntry.self,
-            BodyCheckIn.self,
-            FoodEntry.self,
-            BodyMeasurement.self,
-            Friend.self,
-            WaterEntry.self,
-            InjuryEntry.self,
-        ])
+        .modelContainer(container)
     }
 }
 
@@ -70,6 +78,14 @@ struct RootView: View {
         }
         .overlay { CelebrationOverlay() }
         .onOpenURL { url in
+            if url.scheme == "koach" {
+                switch url.host() {
+                case "train": selection = .train
+                case "food": selection = .food
+                default: selection = .today
+                }
+                return
+            }
             guard url.pathExtension.lowercased() == "koachcard" || url.isFileURL else { return }
             if let name = FriendStore.importFile(url, into: context) {
                 Celebrations.shared.celebrate("\(name) added", subtitle: "Their card is on your Friends leaderboard.", symbol: "person.2.fill")
@@ -77,6 +93,7 @@ struct RootView: View {
         }
         .onChange(of: scenePhase, initial: true) { _, phase in
             if phase == .active { handleAlarmButtons() }
+            if phase != .inactive { WidgetSync.refresh(context); WatchLink.shared.push() }
         }
     }
 
