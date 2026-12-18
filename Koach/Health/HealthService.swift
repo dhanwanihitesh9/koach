@@ -68,7 +68,16 @@ final class HealthService {
     }
 
     private var shareTypes: Set<HKSampleType> {
-        [HKObjectType.workoutType(), HKQuantityType(.activeEnergyBurned)]
+        [HKObjectType.workoutType(), HKQuantityType(.activeEnergyBurned),
+         HKQuantityType(.dietaryEnergyConsumed), HKQuantityType(.dietaryProtein),
+         HKQuantityType(.dietaryCarbohydrates), HKQuantityType(.dietaryFatTotal),
+         HKQuantityType(.dietaryFiber), HKQuantityType(.dietaryWater)]
+    }
+
+    /// Meals and water go to Apple Health too, unless the user turns it off.
+    var syncNutrition: Bool {
+        get { UserDefaults.standard.object(forKey: "health.syncNutrition") as? Bool ?? true }
+        set { UserDefaults.standard.set(newValue, forKey: "health.syncNutrition") }
     }
 
     /// Shows Apple's permission sheet. Returns false only when Health is unavailable or the request failed.
@@ -209,6 +218,67 @@ final class HealthService {
         try await builder.addMetadata([HKMetadataKeyWorkoutBrandName: AppInfo.name, "KoachSession": title])
         try await builder.endCollection(at: end)
         _ = try await builder.finishWorkout()
+    }
+
+    // MARK: Nutrition
+
+    enum SampleKind { case food, water }
+
+    private static let koachKey = "KoachEntryID"
+
+    /// Saves a logged food as an Apple Health food entry. Returns the id Koach tagged it with, or nil when not saved.
+    func saveFood(name: String, date: Date, calories: Double, protein: Double, carbs: Double, fat: Double, fiber: Double?) async -> String? {
+        guard enabled, syncNutrition, isAvailable else { return nil }
+        let tag = UUID().uuidString
+        let meta: [String: Any] = [Self.koachKey: tag, HKMetadataKeyFoodType: name]
+        func sample(_ id: HKQuantityTypeIdentifier, _ unit: HKUnit, _ value: Double) -> HKQuantitySample? {
+            guard value > 0 else { return nil }
+            return HKQuantitySample(type: HKQuantityType(id), quantity: HKQuantity(unit: unit, doubleValue: value),
+                                    start: date, end: date, metadata: meta)
+        }
+        let samples: [HKQuantitySample] = [
+            sample(.dietaryEnergyConsumed, .kilocalorie(), calories),
+            sample(.dietaryProtein, .gram(), protein),
+            sample(.dietaryCarbohydrates, .gram(), carbs),
+            sample(.dietaryFatTotal, .gram(), fat),
+            sample(.dietaryFiber, .gram(), fiber ?? 0),
+        ].compactMap { $0 }
+        guard !samples.isEmpty else { return nil }
+        let food = HKCorrelation(type: HKCorrelationType(.food), start: date, end: date, objects: Set(samples), metadata: meta)
+        do {
+            try await store.save(food)
+            return tag
+        } catch {
+            return nil
+        }
+    }
+
+    func saveWater(milliliters: Double, date: Date) async -> String? {
+        guard enabled, syncNutrition, isAvailable, milliliters > 0 else { return nil }
+        let tag = UUID().uuidString
+        let s = HKQuantitySample(type: HKQuantityType(.dietaryWater),
+                                 quantity: HKQuantity(unit: .literUnit(with: .milli), doubleValue: milliliters),
+                                 start: date, end: date, metadata: [Self.koachKey: tag])
+        do {
+            try await store.save(s)
+            return tag
+        } catch {
+            return nil
+        }
+    }
+
+    /// Removes what Koach saved for one food or water entry, when the user deletes or edits it in Koach.
+    func deleteSample(id: String, kind: SampleKind) {
+        guard enabled, isAvailable else { return }
+        let predicate = HKQuery.predicateForObjects(withMetadataKey: Self.koachKey, allowedValues: [id])
+        let types: [HKObjectType] = switch kind {
+        case .water: [HKQuantityType(.dietaryWater)]
+        case .food: [HKCorrelationType(.food), HKQuantityType(.dietaryEnergyConsumed), HKQuantityType(.dietaryProtein),
+                     HKQuantityType(.dietaryCarbohydrates), HKQuantityType(.dietaryFatTotal), HKQuantityType(.dietaryFiber)]
+        }
+        for type in types {
+            store.deleteObjects(of: type, predicate: predicate) { _, _, _ in }
+        }
     }
 
     /// Rough energy for a lifting session when no watch measured it: about 5 METs.

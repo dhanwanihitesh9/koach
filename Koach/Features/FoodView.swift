@@ -16,6 +16,7 @@ struct FoodView: View {
     @State private var error: String?
     @State private var showChat = false
     @State private var editing: FoodEntry?
+    @State private var lastEdited: FoodEntry?
     @State private var planVersion = 0
 
     private var dayFood: [FoodEntry] { food.filter { Calendar.current.isDate($0.date, inSameDayAs: day) } }
@@ -34,6 +35,7 @@ struct FoodView: View {
                 Section {
                     dayPicker
                     totals
+                    WaterRow(day: day)
                 }
                 ForEach(MealType.allCases) { meal in
                     let items = dayFood.filter { $0.meal == meal }
@@ -42,7 +44,7 @@ struct FoodView: View {
                             ForEach(items) { item in
                                 Button { editing = item } label: { FoodRow(item: item) }.buttonStyle(.plain)
                             }
-                                .onDelete { idx in for i in idx { context.delete(items[i]) } }
+                                .onDelete { idx in for i in idx { FoodHealthSync.remove(items[i]); context.delete(items[i]) } }
                         }
                     }
                 }
@@ -79,7 +81,9 @@ struct FoodView: View {
             }
             .sheet(isPresented: $showAdd) { AddFoodView(day: day) }
             .sheet(isPresented: $showChat, onDismiss: { planVersion += 1 }) { NutritionChatView(day: day) }
-            .sheet(item: $editing) { FoodEditView(item: $0) }
+            .sheet(item: $editing, onDismiss: { if let e = lastEdited { FoodHealthSync.update(e) } }) { item in
+                FoodEditView(item: item).onAppear { lastEdited = item }
+            }
             .sheet(isPresented: Binding(get: { aiText != nil }, set: { if !$0 { aiText = nil } })) {
                 NavigationStack {
                     ScrollView { Text(aiText ?? "").padding().frame(maxWidth: .infinity, alignment: .leading) }
@@ -238,7 +242,9 @@ struct AddFoodView: View {
                     numberField("Carbs (g)", $carbs)
                     numberField("Fat (g)", $fat)
                     Button("Log manually") {
-                        context.insert(FoodEntry(date: entryDate, name: name, meal: meal, calories: kcal, protein: protein, carbs: carbs, fat: fat))
+                        let entry = FoodEntry(date: entryDate, name: name, meal: meal, calories: kcal, protein: protein, carbs: carbs, fat: fat)
+                        context.insert(entry)
+                        FoodHealthSync.save(entry)
                         Haptics.success(); dismiss()
                     }
                     .disabled(name.isEmpty)
@@ -294,6 +300,7 @@ struct AddFoodView: View {
                                   protein: i.protein, carbs: i.carbs, fat: i.fat, photo: n == 0 ? photo : nil, aiNote: n == 0 ? e.note : nil)
             entry.fiber = i.fiber
             context.insert(entry)
+            FoodHealthSync.save(entry)
         }
         Haptics.success()
         dismiss()

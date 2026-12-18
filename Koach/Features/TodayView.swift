@@ -25,6 +25,8 @@ struct TodayView: View {
                                          carbs: $0.carbs + $1.carbs, fat: $0.fat + $1.fat) }
     }
     private var streak: Int { Stats.weekStreak(sessions) }
+    /// Today's targets: lower carbs on a rest day, same as the Food tab.
+    private var dayTargets: Macros { DayTargets.make(profile, training: todaySession.map { $0.status != .planned } ?? false).macros }
     private var health: HealthService { HealthService.shared }
     private var discipline: DisciplineReport { DisciplineEngine.compute(sessions: sessions, profile: profile) }
     private var readiness: DailyReadiness? {
@@ -161,19 +163,20 @@ struct TodayView: View {
             }
             HStack(spacing: 16) {
                 ZStack {
-                    RingView(progress: eaten.calories / max(profile.calorieTarget, 1))
+                    RingView(progress: eaten.calories / max(dayTargets.calories, 1))
                     VStack(spacing: 0) {
-                        Text("\(Int(max(profile.calorieTarget - eaten.calories, 0)))").font(.headline.monospacedDigit())
+                        Text("\(Int(max(dayTargets.calories - eaten.calories, 0)))").font(.headline.monospacedDigit())
                         Text("kcal left").font(.caption2).foregroundStyle(.secondary)
                     }
                 }
                 .frame(width: 96, height: 96)
                 VStack(spacing: 10) {
-                    MacroBar(label: "Protein", value: eaten.protein, target: profile.proteinTarget, color: Theme.protein)
-                    MacroBar(label: "Carbs", value: eaten.carbs, target: profile.carbTarget, color: Theme.carbs)
-                    MacroBar(label: "Fat", value: eaten.fat, target: profile.fatTarget, color: Theme.fat)
+                    MacroBar(label: "Protein", value: eaten.protein, target: dayTargets.protein, color: Theme.protein)
+                    MacroBar(label: "Carbs", value: eaten.carbs, target: dayTargets.carbs, color: Theme.carbs)
+                    MacroBar(label: "Fat", value: eaten.fat, target: dayTargets.fat, color: Theme.fat)
                 }
             }
+            WaterRow(day: .now)
         }
         .card()
     }

@@ -21,7 +21,7 @@ privacy policy covers what it does with that request. Koach's developer never re
 ## Apple Health
 
 With your permission Koach reads sleep, heart rate, heart rate variability, resting heart rate, workouts,
-steps and active energy, and writes the strength workouts you finish. Health data is used on the device to
+steps and active energy, and writes the strength workouts you finish and the meals and water you log. Health data is used on the device to
 score readiness and plan training. It is never used for advertising, never sold, and never shared except the
 one-line summary included in a planning request you start.
 

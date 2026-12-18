@@ -219,6 +219,8 @@ final class FoodEntry {
     var fiber: Double?
     @Attribute(.externalStorage) var photo: Data?
     var aiNote: String?
+    /// Tag of the copy saved in Apple Health, so edits and deletes stay in sync.
+    var healthID: String?
 
     init(date: Date = .now, name: String, meal: MealType, calories: Double, protein: Double,
          carbs: Double, fat: Double, photo: Data? = nil, aiNote: String? = nil) {
