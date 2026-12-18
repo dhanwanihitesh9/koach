@@ -94,7 +94,7 @@ struct NutritionChatView: View {
         sending = true
         defer { sending = false }
         let coach = CoachService(settings: settings)
-        let readiness = Readiness.compute(health: HealthService.shared.snapshot, checkIn: checkIns.first, profile: ProfileStore.load())
+        let readiness = DailyReadiness.compute(health: HealthService.shared.snapshot, checkIn: checkIns.first, profile: ProfileStore.load())
         let context = coach.nutritionContext(day: day, food: food, session: session, readiness: readiness)
         do {
             let reply = try await coach.nutritionChat(history: turns, message: text, context: context)

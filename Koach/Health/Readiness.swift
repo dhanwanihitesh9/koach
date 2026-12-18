@@ -2,7 +2,7 @@ import SwiftUI
 
 /// Daily readiness, 0 to 100. Uses Apple Health (sleep, HRV, resting heart rate) when a band or watch
 /// provides it and the daily check-in (sleep, soreness, energy) otherwise; both blend when present.
-struct Readiness: Equatable {
+struct DailyReadiness: Equatable {
     enum Level: String {
         case push, normal, backOff
 
@@ -65,7 +65,7 @@ struct Readiness: Equatable {
     }
 
     /// Returns nil when there is nothing to go on yet (no wearable data and no check-in today).
-    static func compute(health: HealthSnapshot?, checkIn: BodyCheckIn?, profile: UserProfile, now: Date = .now) -> Readiness? {
+    static func compute(health: HealthSnapshot?, checkIn: BodyCheckIn?, profile: UserProfile, now: Date = .now) -> DailyReadiness? {
         let todayCheckIn = checkIn.flatMap { now.timeIntervalSince($0.date) < 20 * 3600 ? $0 : nil }
         var factors: [Factor] = []
         var usedHealth = false
@@ -96,7 +96,7 @@ struct Readiness: Equatable {
         guard !factors.isEmpty else { return nil }
         let totalWeight = factors.reduce(0) { $0 + $1.weight }
         let score = factors.reduce(0) { $0 + $1.score * $1.weight } / totalWeight
-        return Readiness(score: Int(score.rounded()), factors: factors, usesHealth: usedHealth, usesCheckIn: todayCheckIn != nil)
+        return DailyReadiness(score: Int(score.rounded()), factors: factors, usesHealth: usedHealth, usesCheckIn: todayCheckIn != nil)
     }
 
     private static func sleepScore(_ hours: Double, target: Double) -> Double {
@@ -108,7 +108,7 @@ struct Readiness: Equatable {
 
 /// The readiness ring and its factors, shown on Today.
 struct ReadinessCard: View {
-    var readiness: Readiness?
+    var readiness: DailyReadiness?
     var healthEnabled: Bool
     var onCheckIn: () -> Void
     var onConnectHealth: () -> Void
