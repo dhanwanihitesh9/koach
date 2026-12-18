@@ -90,6 +90,7 @@ extension ProviderKind {
 
 struct HealthSetupSection: View {
     @State private var health = HealthService.shared
+    @AppStorage("health.syncNutrition") private var syncNutrition = true
 
     var body: some View {
         Section {
@@ -98,6 +99,7 @@ struct HealthSetupSection: View {
                 if let s = health.snapshot {
                     Text("Today: \(s.promptLine)").font(.caption).foregroundStyle(.secondary)
                 }
+                Toggle("Save meals and water to Health", isOn: $syncNutrition)
                 Button("Review permissions") { Task { await health.requestAccess() } }
                 Button("Stop using Apple Health", role: .destructive) { health.enabled = false }
             } else {
@@ -110,7 +112,7 @@ struct HealthSetupSection: View {
         } header: {
             Text("Apple Health")
         } footer: {
-            Text("Koach reads sleep, heart rate, HRV, resting heart rate, workouts and active energy to score your readiness, and saves your finished sessions as strength workouts. Any band that syncs to Apple Health works. Without a band, readiness comes from your morning check-in. To change access later: Settings app, Health, Data Access & Devices, Koach.")
+            Text("Koach reads sleep, heart rate, HRV, resting heart rate, workouts and active energy to score your readiness, and saves your finished sessions as strength workouts, plus the meals and water you log. Any band that syncs to Apple Health works. Without a band, readiness comes from your morning check-in. To change access later: Settings app, Health, Data Access & Devices, Koach.")
         }
     }
 }

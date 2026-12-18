@@ -24,6 +24,7 @@ struct KoachApp: App {
             FoodEntry.self,
             BodyMeasurement.self,
             Friend.self,
+            WaterEntry.self,
         ])
     }
 }
