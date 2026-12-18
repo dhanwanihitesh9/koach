@@ -2,7 +2,7 @@ import SwiftUI
 
 /// What the body map colours each muscle by.
 enum BodyMapMode: String, CaseIterable, Identifiable {
-    case week = "This week", readiness = "Recovery", month = "4 weeks"
+    case load = "Load", week = "This week", readiness = "Recovery", month = "4 weeks"
     var id: String { rawValue }
 }
 
@@ -158,6 +158,27 @@ enum BodyHighlights {
             }
         }
         return out
+    }
+
+    /// Training load on one light-to-dark scale: barely trained is pale, fully trained is deep red, overreached is
+    /// darkest. Untrained muscles fade back to pale as the load decays. A balanced body is evenly dark.
+    static func load(_ ratios: [Muscle: Double]) -> [Muscle: MuscleHighlight] {
+        ratios.mapValues { MuscleHighlight(color: loadColour($0), intensity: 1) }
+    }
+
+    /// The load gradient: pale peach (0) to deep crimson (1) to near-black red (1.3 and above).
+    static func loadColour(_ ratio: Double) -> Color {
+        let stops: [(Double, (Double, Double, Double))] = [
+            (0.0, (0.99, 0.90, 0.84)), (0.35, (0.96, 0.66, 0.52)), (0.7, (0.86, 0.33, 0.24)),
+            (1.0, (0.64, 0.10, 0.10)), (1.3, (0.36, 0.03, 0.06)),
+        ]
+        let r = min(max(ratio, 0), 1.3)
+        var lower = stops[0], upper = stops[stops.count - 1]
+        for k in 1..<stops.count where r <= stops[k].0 { lower = stops[k - 1]; upper = stops[k]; break }
+        let t = upper.0 > lower.0 ? (r - lower.0) / (upper.0 - lower.0) : 0
+        return Color(red: lower.1.0 + (upper.1.0 - lower.1.0) * t,
+                     green: lower.1.1 + (upper.1.1 - lower.1.1) * t,
+                     blue: lower.1.2 + (upper.1.2 - lower.1.2) * t)
     }
 
     /// Share of total training each muscle got over a period, relative to the most trained.

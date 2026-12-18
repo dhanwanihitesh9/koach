@@ -51,6 +51,45 @@ enum Muscle: String, CaseIterable, Codable, Identifiable, Hashable {
         }
     }
 
+    /// The anatomical muscles behind each training region.
+    var anatomicalName: String {
+        switch self {
+        case .chestUpper: "Pectoralis major, clavicular head"
+        case .chestMid: "Pectoralis major, sternal head"
+        case .chestLower: "Pectoralis major, abdominal head"
+        case .deltsFront: "Deltoid, anterior head"
+        case .deltsSide: "Deltoid, lateral head"
+        case .deltsRear: "Deltoid, posterior head"
+        case .rotatorCuff: "Infraspinatus, teres minor, supraspinatus, subscapularis"
+        case .biceps: "Biceps brachii, long and short heads"
+        case .brachialis: "Brachialis"
+        case .tricepsLong: "Triceps brachii, long head"
+        case .tricepsLateralMedial: "Triceps brachii, lateral and medial heads"
+        case .forearmFlexors: "Brachioradialis and wrist flexors"
+        case .forearmExtensors: "Wrist and finger extensors"
+        case .lats: "Latissimus dorsi"
+        case .trapsUpper: "Trapezius, upper fibres"
+        case .trapsMidLower: "Trapezius, middle and lower fibres"
+        case .rhomboids: "Rhomboid major and minor"
+        case .teresMajor: "Teres major"
+        case .erectors: "Erector spinae"
+        case .absRectus: "Rectus abdominis"
+        case .obliques: "External and internal obliques"
+        case .transverseAbdominis: "Transversus abdominis"
+        case .hipFlexors: "Iliopsoas"
+        case .gluteMax: "Gluteus maximus"
+        case .gluteMedMin: "Gluteus medius and minimus"
+        case .adductors: "Adductor longus, brevis, magnus and gracilis"
+        case .abductorsTfl: "Tensor fasciae latae"
+        case .quads: "Quadriceps: rectus femoris, vastus lateralis, medialis, intermedius"
+        case .hamstrings: "Hamstrings: biceps femoris, semitendinosus, semimembranosus"
+        case .calvesGastrocnemius: "Gastrocnemius, medial and lateral heads"
+        case .calvesSoleus: "Soleus"
+        case .tibialis: "Tibialis anterior"
+        case .neck: "Sternocleidomastoid and deep neck flexors"
+        }
+    }
+
     enum Group: String, CaseIterable, Identifiable {
         case chest = "Chest", shoulders = "Shoulders", arms = "Arms", back = "Back"
         case core = "Core", hips = "Hips", legs = "Legs", neck = "Neck"
@@ -209,6 +248,35 @@ enum MuscleStats {
             }
         }
         return totals
+    }
+
+    /// Training load: every completed working set counts, then fades with a half-life (default 4 days), so a muscle
+    /// that keeps getting trained stays "dark" and one that is left alone fades back to light.
+    /// At a steady weekly volume V the load settles near 0.9 x V, so it can be read against the weekly target.
+    static func load(_ sessions: [WorkoutSession], now: Date = .now, halfLifeDays: Double = 4) -> [Muscle: Double] {
+        var totals: [Muscle: Double] = [:]
+        let lambda = log(2) / (halfLifeDays * 86_400)
+        for s in sessions where s.status == .completed {
+            let when = s.finishedAt ?? s.date
+            let age = now.timeIntervalSince(when)
+            guard age >= 0, age < 60 * 86_400 else { continue }
+            let decay = exp(-lambda * age)
+            for e in s.exercises {
+                let sets = Double(e.sets.filter { $0.done && !$0.isWarmup }.count)
+                guard sets > 0 else { continue }
+                for (m, c) in ExerciseCatalog.credits(forName: e.name, id: e.catalogID, muscleLabel: e.muscle) {
+                    totals[m, default: 0] += c * sets * decay
+                }
+            }
+        }
+        return totals
+    }
+
+    /// Load as a share of the top of the muscle's weekly target: about 1 means "fully trained", above 1.2 is overreaching.
+    static func loadRatio(_ load: [Muscle: Double]) -> [Muscle: Double] {
+        var out: [Muscle: Double] = [:]
+        for (m, l) in load where l > 0.05 { out[m] = l / m.weeklyTarget.upperBound }
+        return out
     }
 
     /// Hours-since-trained rule: <24 h fatigued, 24-48 h recovering, >48 h ready. Poor recovery stretches the windows.

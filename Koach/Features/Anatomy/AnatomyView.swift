@@ -4,7 +4,7 @@ import SwiftData
 /// The muscle map screen: what you trained, what's recovering, and how balanced your training is.
 struct AnatomyView: View {
     @Query(sort: \WorkoutSession.date, order: .reverse) private var sessions: [WorkoutSession]
-    @State private var mode: BodyMapMode = .week
+    @State private var mode: BodyMapMode = .load
     @State private var style: Style = .map
     @State private var selected: Muscle?
     @State private var profile = ProfileStore.load()
@@ -16,8 +16,11 @@ struct AnatomyView: View {
         MuscleStats.volume(sessions, from: .now.addingTimeInterval(-28 * 86_400), to: .now.addingTimeInterval(86_400))
     }
 
+    private var loadRatios: [Muscle: Double] { MuscleStats.loadRatio(MuscleStats.load(sessions)) }
+
     private var highlights: [Muscle: MuscleHighlight] {
         switch mode {
+        case .load: BodyHighlights.load(loadRatios)
         case .week: BodyHighlights.volume(states)
         case .readiness: BodyHighlights.readiness(states)
         case .month: BodyHighlights.share(month)
@@ -40,14 +43,15 @@ struct AnatomyView: View {
                         .frame(maxHeight: 420)
                     case .body3D:
                         Body3DView(highlights: highlights, selected: $selected)
-                            .frame(height: 440)
+                            .frame(height: 540)
                     }
                 }
                 .frame(maxWidth: .infinity)
                 .card()
                 legend
+                if mode == .load { LoadEvennessCard(ratios: loadRatios) }
                 if let selected { MuscleDetailCard(muscle: selected, state: states.first { $0.muscle == selected },
-                                                   monthSets: month[selected] ?? 0) }
+                                                   monthSets: month[selected] ?? 0, loadRatio: loadRatios[selected] ?? 0) }
                 BalanceCard(month: month, lagging: profile.lagging)
             }
             .padding()
@@ -58,6 +62,12 @@ struct AnatomyView: View {
     @ViewBuilder private var legend: some View {
         HStack(spacing: 14) {
             switch mode {
+            case .load:
+                Text("Light").font(.caption)
+                LinearGradient(colors: stride(from: 0.0, through: 1.3, by: 0.1).map { BodyHighlights.loadColour($0) },
+                               startPoint: .leading, endPoint: .trailing)
+                    .frame(width: 110, height: 8).clipShape(.capsule)
+                Text("Dark = overreached").font(.caption)
             case .week:
                 dot(Theme.accent2, "Under target"); dot(Theme.accent, "On target"); dot(.red, "Over")
             case .readiness:
@@ -79,6 +89,7 @@ struct MuscleDetailCard: View {
     let muscle: Muscle
     let state: MuscleState?
     let monthSets: Double
+    var loadRatio: Double = 0
 
     private var exercises: [CatalogExercise] {
         ExerciseCatalog.all.filter { $0.primary.contains(muscle) }.prefix(6).map { $0 }
@@ -91,6 +102,12 @@ struct MuscleDetailCard: View {
                 Spacer()
                 if let s = state { Text(s.readiness.label).font(.caption.bold()).padding(.horizontal, 8).padding(.vertical, 3)
                     .background(Theme.accent.opacity(0.15), in: .capsule) }
+            }
+            Text(muscle.anatomicalName).font(.caption).foregroundStyle(.secondary)
+            HStack(spacing: 6) {
+                Circle().fill(BodyHighlights.loadColour(loadRatio)).frame(width: 10, height: 10)
+                Text("Training load \(Int((loadRatio * 100).rounded()))% of a full week\(loadRatio > 1.2 ? ", overreaching: ease off" : loadRatio < 0.3 ? ", fading: train it soon" : "")")
+                    .font(.callout)
             }
             if let s = state {
                 let t = s.muscle.weeklyTarget
@@ -166,5 +183,38 @@ struct BalanceCard: View {
             }
         }
         .frame(maxWidth: .infinity)
+    }
+}
+
+
+/// How evenly the headline muscles carry load. A balanced body shows one even, dark shade.
+struct LoadEvennessCard: View {
+    let ratios: [Muscle: Double]
+
+    private var values: [(Muscle, Double)] { Muscle.headline.map { ($0, min(ratios[$0] ?? 0, 1.3)) } }
+
+    /// 100 when every headline muscle sits at the same load, lower as the spread grows.
+    private var evenness: Int {
+        let v = values.map(\.1)
+        guard let maxV = v.max(), maxV > 0.05 else { return 0 }
+        let mean = v.reduce(0, +) / Double(v.count)
+        let sd = sqrt(v.map { ($0 - mean) * ($0 - mean) }.reduce(0, +) / Double(v.count))
+        return max(0, min(100, Int((100 * (1 - sd / max(mean, 0.01))).rounded())))
+    }
+
+    var body: some View {
+        let light = values.filter { $0.1 < 0.3 }.map(\.0.label)
+        let dark = values.filter { $0.1 > 1.2 }.map(\.0.label)
+        VStack(alignment: .leading, spacing: 6) {
+            HStack {
+                Text("Evenness").font(.headline)
+                Spacer()
+                Text("\(evenness)").font(.title3.bold().monospacedDigit())
+            }
+            if !light.isEmpty { Text("Fading: \(light.joined(separator: ", "))").font(.caption) }
+            if !dark.isEmpty { Text("Overreaching: \(dark.joined(separator: ", "))").font(.caption).foregroundStyle(.red) }
+            if light.isEmpty && dark.isEmpty { Text("Every main muscle is carrying a similar load.").font(.caption) }
+        }
+        .card()
     }
 }
