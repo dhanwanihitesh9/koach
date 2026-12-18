@@ -24,6 +24,10 @@ struct TodayView: View {
                                          carbs: $0.carbs + $1.carbs, fat: $0.fat + $1.fat) }
     }
     private var streak: Int { Stats.weekStreak(sessions) }
+    private var health: HealthService { HealthService.shared }
+    private var readiness: Readiness? {
+        Readiness.compute(health: health.snapshot, checkIn: checkIns.first, profile: profile)
+    }
     private var thisWeekDone: Int {
         sessions.filter { $0.status == .completed && Calendar.current.isDate($0.date, equalTo: .now, toGranularity: .weekOfYear) }.count
     }
@@ -33,6 +37,9 @@ struct TodayView: View {
             ScrollView {
                 VStack(spacing: 16) {
                     sessionCard
+                    ReadinessCard(readiness: readiness, healthEnabled: health.enabled,
+                                  onCheckIn: { showCheckIn = true },
+                                  onConnectHealth: { Task { await health.requestAccess() } })
                     HStack(spacing: 12) {
                         StatTile(title: "Week streak", value: "\(streak)", symbol: "flame.fill")
                         StatTile(title: "This week", value: "\(thisWeekDone)/\(profile.trainingDays.count)",
@@ -56,6 +63,8 @@ struct TodayView: View {
             .sheet(isPresented: $showCheckIn) { CheckInView() }
             .sheet(isPresented: $showSettings, onDismiss: { profile = ProfileStore.load() }) { SettingsView() }
             .onAppear { profile = ProfileStore.load() }
+            .task { await health.refresh() }
+            .refreshable { await health.refresh() }
         }
     }
 

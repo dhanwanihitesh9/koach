@@ -236,6 +236,7 @@ struct LiveWorkoutView: View {
         showStretches = true
         session.musclesWorkedData = try? JSONEncoder().encode(
             MuscleStats.volume([session], from: .distantPast, to: .distantFuture).keys.map(\.rawValue))
+        await recordHealth()
         if settings.isConfigured {
             let previous = history.filter { $0.status == .completed && $0.persistentModelID != session.persistentModelID }
             if let review = try? await CoachService(settings: settings).review(session: session, previous: previous) {
@@ -246,6 +247,22 @@ struct LiveWorkoutView: View {
             }
         }
         finishing = false
+    }
+
+    /// Reads heart rate and energy from a watch or band, then saves the session to Apple Health.
+    private func recordHealth() async {
+        let health = HealthService.shared
+        guard health.enabled, let start = session.startedAt, let end = session.finishedAt else { return }
+        let stats = await health.sessionStats(start: start, end: end)
+        session.avgHeartRate = stats.avgHeartRate
+        session.maxHeartRate = stats.maxHeartRate
+        session.activeCalories = stats.activeCalories
+        guard !session.savedToHealth else { return }
+        let calories = stats.activeCalories ??
+            HealthService.estimatedCalories(minutes: end.timeIntervalSince(start) / 60, bodyweightKg: profile.bodyweightKg)
+        if (try? await health.saveWorkout(title: session.title, start: start, end: end, calories: calories)) != nil {
+            session.savedToHealth = true
+        }
     }
 }
 

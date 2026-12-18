@@ -230,6 +230,7 @@ struct ProfileForm: View {
 
 struct OnboardingView: View {
     var onDone: () -> Void
+    @Environment(AISettings.self) private var settings
     @State private var profile = UserProfile()
     @State private var page = 0
 
@@ -256,13 +257,43 @@ struct OnboardingView: View {
                         .primaryButton().controlSize(.large).padding(.horizontal)
                     }
                     .padding()
-                } else {
+                } else if page == 1 {
                     Form {
                         ProfileForm(profile: $profile, full: true)
                         Section {
-                            Button("Start training") {
+                            Button("Next") {
                                 profile.recomputeTargets()
                                 ProfileStore.save(profile)
+                                withAnimation { page = 2 }
+                            }
+                            .bold()
+                        } footer: {
+                            Text("Everything here can be changed later in the Me tab.")
+                        }
+                    }
+                    .navigationTitle("About you")
+                } else if page == 2 {
+                    Form {
+                        KeySetupView()
+                        Section {
+                            Button(settings.isConfigured ? "Next" : "Skip for now") { withAnimation { page = 3 } }.bold()
+                        }
+                    }
+                    .navigationTitle("Your coach")
+                } else {
+                    Form {
+                        HealthSetupSection()
+                        Section {
+                            ForEach(PrivacyText.points, id: \.self) { p in
+                                Label(p.title, systemImage: p.symbol).font(.callout)
+                            }
+                        } header: {
+                            Text("Your data")
+                        } footer: {
+                            Text(PrivacyText.disclaimer)
+                        }
+                        Section {
+                            Button("Start training") {
                                 Task {
                                     if await Reminders.requestPermission() {
                                         Reminders.scheduleSessions(profile: profile)
@@ -272,11 +303,9 @@ struct OnboardingView: View {
                                 onDone()
                             }
                             .bold()
-                        } footer: {
-                            Text("Everything here can be changed later in the Me tab. Next, add your AI key from the gear on Today so Koach can plan for you.")
                         }
                     }
-                    .navigationTitle("About you")
+                    .navigationTitle("Health and privacy")
                 }
             }
         }

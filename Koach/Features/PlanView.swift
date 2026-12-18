@@ -150,7 +150,9 @@ struct PlanView: View {
     private func planContext(for date: Date) -> PlanContext {
         PlanContext(date: date, focus: focusOverride ?? suggestedFocus,
                     history: sessions.filter { $0.date < Calendar.current.startOfDay(for: date) },
-                    checkIns: Array(checkIns.prefix(5)), measurements: Array(measurements.prefix(4)), request: request)
+                    checkIns: Array(checkIns.prefix(5)), measurements: Array(measurements.prefix(4)), request: request,
+                    readiness: Readiness.compute(health: HealthService.shared.snapshot, checkIn: checkIns.first, profile: profile),
+                    health: HealthService.shared.snapshot)
     }
 
     private func planWithAI() async {

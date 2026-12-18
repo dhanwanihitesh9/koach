@@ -56,7 +56,13 @@ struct SettingsView: View {
                     }
                 }
 
+                HealthSetupSection()
+
                 Section {
+                    NavigationLink { PrivacyView() } label: { Label("Privacy and disclaimer", systemImage: "hand.raised.fill") }
+                    NavigationLink {
+                        Form { KeySetupView() }.navigationTitle("Key setup guide")
+                    } label: { Label("How to get an API key", systemImage: "questionmark.circle") }
                     Text("Your profile, body checks and reminders live in the Me tab.")
                         .font(.callout).foregroundStyle(.secondary)
                 }

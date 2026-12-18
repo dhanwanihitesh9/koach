@@ -36,6 +36,11 @@ final class WorkoutSession {
     var chatData: Data?
     /// Muscles the summary highlights (raw values of `Muscle`).
     var musclesWorkedData: Data?
+    /// From Apple Health when a watch or band recorded the session.
+    var avgHeartRate: Double?
+    var maxHeartRate: Double?
+    var activeCalories: Double?
+    var savedToHealth: Bool = false
     @Relationship(deleteRule: .cascade, inverse: \ExerciseEntry.session)
     var exercises: [ExerciseEntry] = []
 

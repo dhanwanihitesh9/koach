@@ -47,14 +47,35 @@ struct PlanContext {
     var checkIns: [BodyCheckIn]
     var measurements: [BodyMeasurement]
     var request: String
+    /// Today's readiness (Apple Health and the check-in). Only applies when planning for today.
+    var readiness: Readiness? = nil
+    var health: HealthSnapshot? = nil
+
+    private var planningToday: Bool { Calendar.current.isDateInToday(date) }
 
     var poorRecovery: Bool {
+        if planningToday, let readiness { return readiness.level == .backOff }
         guard let c = checkIns.first, Calendar.current.isDate(c.date, inSameDayAs: date) || date.timeIntervalSince(c.date) < 36 * 3600
         else { return false }
         return c.sleepHours < 6 || c.soreness >= 4 || c.energy <= 1
     }
 
     var muscleStates: [MuscleState] { MuscleStats.states(history, now: date, poorRecovery: poorRecovery) }
+
+    var readinessText: String {
+        guard planningToday, let readiness else { return "not scored (planning ahead or no data)" }
+        return readiness.promptLine + (readiness.level == .push ? " - fine to push for PRs" : "")
+    }
+
+    var healthText: String {
+        guard let health else { return "not connected; rely on check-ins" }
+        var text = health.promptLine
+        if !health.otherWorkouts.isEmpty {
+            text += ". Other training in the last 3 days (count it toward fatigue; hard cardio stays on separate days): " +
+                health.otherWorkouts.joined(separator: "; ")
+        }
+        return text
+    }
 
     var carryForward: [String] {
         history.first { $0.status == .completed && !$0.carryForward.isEmpty }?.carryForward ?? []
@@ -182,6 +203,8 @@ extension CoachService {
         return """
         Session date: \(c.date.formatted(df)). Focus from the preferred split: \(c.focus).
         Recovery today: \(c.poorRecovery ? "POOR (cut volume 20-30%, no new maxes)" : "normal").
+        Readiness score: \(c.readinessText)
+        Apple Health: \(c.healthText)
         Training block: week \(profile.blockWeek) of \(profile.blockLengthWeeks)\(profile.isDeloadWeek ? " - DELOAD WEEK" : "").
         Carry-forward flags (hard constraints): \(flags.isEmpty ? "none" : flags.joined(separator: "; "))
         Muscle state (effective sets: primary 1, secondary 0.5):

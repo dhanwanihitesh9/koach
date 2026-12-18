@@ -94,6 +94,13 @@ struct CoachService {
             let id = e.catalogID.map { " [\($0)]" } ?? ""
             lines.append("  \(e.name)\(id)\(group), target \(e.targetReps), tempo \(e.tempo): \(sets.isEmpty ? "not done" : sets.joined(separator: ", "))")
         }
+        if s.avgHeartRate != nil || s.activeCalories != nil {
+            var hr: [String] = []
+            if let v = s.avgHeartRate { hr.append("avg HR \(Int(v))") }
+            if let v = s.maxHeartRate { hr.append("max HR \(Int(v))") }
+            if let v = s.activeCalories { hr.append("\(Int(v)) active kcal") }
+            lines.append("  watch: " + hr.joined(separator: ", "))
+        }
         if let r = s.skipReason { lines.append("  skipped: \(r)") }
         if !s.carryForward.isEmpty { lines.append("  carry-forward flags: \(s.carryForward.joined(separator: "; "))") }
         return lines.joined(separator: "\n")
