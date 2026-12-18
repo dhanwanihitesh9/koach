@@ -48,7 +48,7 @@ struct PlanContext {
     var measurements: [BodyMeasurement]
     var request: String
     /// Today's readiness (Apple Health and the check-in). Only applies when planning for today.
-    var readiness: Readiness? = nil
+    var readiness: DailyReadiness? = nil
     var health: HealthSnapshot? = nil
 
     private var planningToday: Bool { Calendar.current.isDateInToday(date) }
