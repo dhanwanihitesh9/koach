@@ -211,6 +211,7 @@ struct SessionEditor: View {
                 }
                 .card(tint: .orange)
             }
+            BodyMapView(highlights: BodyHighlights.session(session)).frame(height: 190).frame(maxWidth: .infinity)
             MuscleChips(session: session)
             if !session.warmup.isEmpty {
                 Label(session.warmup, systemImage: "flame").font(.callout).card()

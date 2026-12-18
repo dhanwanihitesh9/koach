@@ -18,6 +18,7 @@ struct MuscleBalanceCard: View {
                 Spacer()
                 Button(showAll ? "Less" : "All") { withAnimation(.snappy) { showAll.toggle() } }.font(.caption.bold())
             }
+            BodyMapView(highlights: BodyHighlights.volume(MuscleStats.states(sessions))).frame(height: 160)
             ForEach(states) { s in
                 HStack(spacing: 8) {
                     Circle().fill(color(s.readiness)).frame(width: 8, height: 8)

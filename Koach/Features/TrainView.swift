@@ -54,6 +54,11 @@ struct LiveWorkoutView: View {
         ScrollView {
             VStack(spacing: 16) {
                 header
+                VStack(spacing: 6) {
+                    BodyMapView(highlights: BodyHighlights.session(session)).frame(height: 170)
+                    Text("Orange: today's targets · Green: finished").font(.caption2).foregroundStyle(.secondary)
+                }
+                .card()
                 Text(motivation)
                     .font(.headline)
                     .multilineTextAlignment(.center)

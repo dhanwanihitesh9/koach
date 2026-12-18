@@ -75,8 +75,14 @@ struct StretchView: View {
     }
 
     @ViewBuilder private var summaryCard: some View {
-        if let summary = session.summary {
-            ScrollView { CoachBubble(text: summary) }.frame(maxHeight: 180).padding(.horizontal)
+        if session.status == .completed {
+            ScrollView {
+                VStack(spacing: 10) {
+                    BodyMapView(highlights: BodyHighlights.session(session)).frame(height: 160)
+                    if let summary = session.summary { CoachBubble(text: summary) }
+                }
+            }
+            .frame(maxHeight: 240).padding(.horizontal)
         }
     }
 }
