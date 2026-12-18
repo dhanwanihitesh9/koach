@@ -466,6 +466,7 @@ struct TipSheet: View {
                 }
                 .padding()
             }
+            .aiConsentGate()
             .navigationTitle(exercise.name)
             .navigationBarTitleDisplayMode(.inline)
             .task {
@@ -515,6 +516,7 @@ struct AskCoachView: View {
                 .padding()
                 .background(.bar)
             }
+            .aiConsentGate()
             .navigationTitle("Ask coach")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }

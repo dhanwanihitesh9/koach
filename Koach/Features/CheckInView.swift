@@ -42,6 +42,7 @@ struct CheckInView: View {
                         .font(.caption).foregroundStyle(.secondary)
                 }
             }
+            .aiConsentGate()
             .navigationTitle("Check-in")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

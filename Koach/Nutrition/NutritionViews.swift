@@ -70,6 +70,7 @@ struct NutritionChatView: View {
                 .padding()
                 .background(.bar)
             }
+            .aiConsentGate()
             .navigationTitle("Nutritionist")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

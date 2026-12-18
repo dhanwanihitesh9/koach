@@ -425,6 +425,8 @@ struct UserProfile: Codable, Equatable {
 
     // What the coach has learned (the AI keeps this up to date; you can edit it)
     var coachNotes = ""
+    /// Next week's focus, set in the Sunday check-in with the coach.
+    var weeklyFocus = ""
 
     var age: Int { max(14, Calendar.current.component(.year, from: .now) - birthYear) }
     var goalText: String { goal == .other && !goalOther.isEmpty ? goalOther : goal.label }

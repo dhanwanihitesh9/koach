@@ -50,6 +50,8 @@ struct PlanContext {
     /// Today's readiness (Apple Health and the check-in). Only applies when planning for today.
     var readiness: DailyReadiness? = nil
     var health: HealthSnapshot? = nil
+    var injuries: [InjuryEntry] = []
+    var gym: GymProfile = GymStore.active
 
     private var planningToday: Bool { Calendar.current.isDateInToday(date) }
 
@@ -124,6 +126,15 @@ enum PlanValidator {
                 let capped = (prev * 1.1 / step).rounded(.down) * step
                 notes.append("\(e.name): capped at \(capped.clean) \(unit.rawValue), a 10% jump from your last \(prev.clean).")
                 e.targetWeight = max(prev, capped)
+            }
+            if let match, !context.gym.allows(match) {
+                problems.append("\(e.name) needs equipment that \(context.gym.name) doesn't have (\(match.equipment)). Pick from the list.")
+            }
+            if let match {
+                let hurt = Set(match.primary).intersection(InjuryRules.blocked(context.injuries))
+                if !hurt.isEmpty {
+                    problems.append("\(e.name) loads \(hurt.map(\.label).joined(separator: ", ")), which the athlete's injury log says to spare.")
+                }
             }
             if let match {
                 let hit = Set(match.primary).intersection(fatigued)
@@ -216,8 +227,11 @@ extension CoachService {
         \(checkText.isEmpty ? "none yet" : checkText)
         Body measurements (newest first):
         \(c.measurements.isEmpty ? "none yet" : c.measurements.prefix(3).map(\.summary).joined(separator: "\n"))
-        Exercise library (id | name | equipment | muscles). Use only these ids:
-        \(ExerciseCatalog.promptList)
+        Injuries and pain (hard constraints until cleared): \(InjuryRules.prompt(c.injuries))
+        Gym today: \(c.gym.name), has \(c.gym.summary)\(c.gym.notes.isEmpty ? "" : ". Notes: \(c.gym.notes)")
+        Weekly focus from the Sunday check-in: \(profile.weeklyFocus.isEmpty ? "none" : profile.weeklyFocus)
+        Exercise library available at this gym (id | name | equipment | muscles). Use only these ids:
+        \(ExerciseCatalog.promptList(for: c.gym))
         """
     }
 

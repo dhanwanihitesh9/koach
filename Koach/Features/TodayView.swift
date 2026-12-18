@@ -12,6 +12,7 @@ struct TodayView: View {
     @State private var showCheckIn = false
     @State private var showSettings = false
     @State private var alarmFor: WorkoutSession?
+    @State private var showWeekly = false
     @State private var report: String?
     @State private var reportLoading = false
     @State private var error: String?
@@ -44,6 +45,21 @@ struct TodayView: View {
                     ReadinessCard(readiness: readiness, healthEnabled: health.enabled,
                                   onCheckIn: { showCheckIn = true },
                                   onConnectHealth: { Task { await health.requestAccess() } })
+                    if WeeklyReviewStore.isDue {
+                        Button { showWeekly = true } label: {
+                            HStack(spacing: 12) {
+                                Image(systemName: "person.wave.2.fill").font(.title2).foregroundStyle(Theme.accent2)
+                                VStack(alignment: .leading) {
+                                    Text("Weekly check-in with your coach").font(.headline)
+                                    Text("Review the week and set next week's focus.").font(.caption).foregroundStyle(.secondary)
+                                }
+                                Spacer()
+                                Image(systemName: "chevron.right").foregroundStyle(.secondary)
+                            }
+                            .card(tint: Theme.accent2)
+                        }
+                        .buttonStyle(.plain)
+                    }
                     DisciplineCard(report: discipline)
                     HStack(spacing: 12) {
                         StatTile(title: "Week streak", value: "\(streak)", symbol: "flame.fill")
@@ -66,6 +82,7 @@ struct TodayView: View {
                 }
             }
             .sheet(isPresented: $showCheckIn) { CheckInView() }
+            .sheet(isPresented: $showWeekly) { WeeklyCheckInView() }
             .sheet(item: $alarmFor) { s in WorkoutAlarmSheet(session: s) { selection = .plan; PlanJump.request(s.date) } }
             .sheet(isPresented: $showSettings, onDismiss: { profile = ProfileStore.load() }) { SettingsView() }
             .onAppear { profile = ProfileStore.load() }

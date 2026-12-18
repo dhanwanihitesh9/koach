@@ -250,6 +250,7 @@ struct AddFoodView: View {
                     .disabled(name.isEmpty)
                 }
             }
+            .aiConsentGate()
             .navigationTitle("Log food")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } } }
