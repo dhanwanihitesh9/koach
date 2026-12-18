@@ -128,7 +128,14 @@ enum Reminders {
     /// The coach's regular check-ins: daily how-do-you-feel, weekly measurements, monthly photos.
     static func scheduleChecks(profile: UserProfile) {
         let center = UNUserNotificationCenter.current()
-        center.removePendingNotificationRequests(withIdentifiers: ["check.daily", "check.weekly", "check.monthly"])
+        center.removePendingNotificationRequests(withIdentifiers: ["check.daily", "check.weekly", "check.monthly", "check.coach"])
+
+        let coach = UNMutableNotificationContent()
+        coach.title = "Weekly check-in"
+        coach.body = "Two minutes with your coach: how the week went and next week's focus."
+        coach.sound = .default
+        center.add(UNNotificationRequest(identifier: "check.coach", content: coach,
+            trigger: UNCalendarNotificationTrigger(dateMatching: DateComponents(hour: 18, minute: 0, weekday: 1), repeats: true)))
 
         let daily = UNMutableNotificationContent()
         daily.title = "Morning check-in"

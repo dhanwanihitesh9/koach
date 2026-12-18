@@ -79,6 +79,9 @@ struct BodyView: View {
     private var checksCard: some View {
         VStack(alignment: .leading, spacing: 10) {
             Text("Regular checks").font(.headline)
+            NavigationLink { InjuryLogView() } label: {
+                Label("Injuries and pain", systemImage: "bandage").font(.subheadline.bold())
+            }
             checkRow("Daily check-in", detail: "Sleep, soreness, energy", done: !due.dailyCheckIn, symbol: "sun.max") { showCheckIn = true }
             checkRow("Weekly measurements", detail: "Weight and tape, every \(Calendar.current.weekdaySymbols[profile.measureWeekday - 1])",
                      done: !due.weeklyMeasurements, symbol: "ruler") { showAdd = true }

@@ -29,6 +29,7 @@ struct StretchView: View {
                 summaryCard
             }
             .padding(.vertical)
+            .aiConsentGate()
             .navigationTitle("Cool down")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

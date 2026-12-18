@@ -23,7 +23,10 @@ struct CoachService {
     let settings: AISettings
 
     var provider: AIProvider {
-        get throws { try settings.makeProvider() }
+        get throws {
+            try settings.requireConsent()
+            return try settings.makeProvider()
+        }
     }
 
     func system(_ task: String) -> String {
@@ -78,6 +81,7 @@ struct CoachService {
         add("Supplements", p.supplements)
         lines.append("\(p.mealsPerDay) meals a day; daily targets \(Int(p.calorieTarget)) kcal, \(Int(p.proteinTarget)) g protein, \(Int(p.carbTarget)) g carbs, \(Int(p.fatTarget)) g fat. Weights in \(unit).")
         add("Coach's notes so far", p.coachNotes)
+        add("This week's focus", p.weeklyFocus)
         return lines.joined(separator: "\n")
     }
 

@@ -25,6 +25,7 @@ struct KoachApp: App {
             BodyMeasurement.self,
             Friend.self,
             WaterEntry.self,
+            InjuryEntry.self,
         ])
     }
 }
@@ -36,6 +37,7 @@ struct RootView: View {
     @Query(sort: \WorkoutSession.date, order: .reverse) private var sessions: [WorkoutSession]
     @State private var alarmSession: WorkoutSession?
     @Environment(\.modelContext) private var context
+    @Environment(AISettings.self) private var settings
 
     var body: some View {
         TabView(selection: $selection) {
@@ -61,6 +63,10 @@ struct RootView: View {
         }
         .sheet(item: $alarmSession) { s in
             WorkoutAlarmSheet(session: s) { selection = .plan; PlanJump.request(s.date) }
+        }
+        .aiConsentGate()
+        .task(id: onboarded) {
+            if onboarded && !settings.apiKey.isEmpty && !settings.hasConsent { settings.consentPrompt = true }
         }
         .overlay { CelebrationOverlay() }
         .onOpenURL { url in

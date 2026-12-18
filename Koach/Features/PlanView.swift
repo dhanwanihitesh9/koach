@@ -7,6 +7,7 @@ struct PlanView: View {
     @Query(sort: \WorkoutSession.date, order: .reverse) private var sessions: [WorkoutSession]
     @Query(sort: \BodyCheckIn.date, order: .reverse) private var checkIns: [BodyCheckIn]
     @Query(sort: \BodyMeasurement.date, order: .reverse) private var measurements: [BodyMeasurement]
+    @Query(sort: \InjuryEntry.startDate, order: .reverse) private var injuries: [InjuryEntry]
     @State private var profile = ProfileStore.load()
     @State private var selectedDay = Calendar.current.startOfDay(for: .now)
     @State private var request = ""
@@ -159,7 +160,8 @@ struct PlanView: View {
                     history: sessions.filter { $0.date < Calendar.current.startOfDay(for: date) },
                     checkIns: Array(checkIns.prefix(5)), measurements: Array(measurements.prefix(4)), request: request,
                     readiness: DailyReadiness.compute(health: HealthService.shared.snapshot, checkIn: checkIns.first, profile: profile),
-                    health: HealthService.shared.snapshot)
+                    health: HealthService.shared.snapshot,
+                    injuries: injuries.filter(\.isActive), gym: GymStore.active)
     }
 
     private func planWithAI() async {
@@ -473,6 +475,7 @@ struct RefinePlanView: View {
                 .padding()
                 .background(.bar)
             }
+            .aiConsentGate()
             .navigationTitle("Refine plan")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }

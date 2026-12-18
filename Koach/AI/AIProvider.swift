@@ -18,6 +18,7 @@ protocol AIProvider {
 
 enum AIError: LocalizedError {
     case missingKey
+    case consentNeeded
     case badResponse(Int, String)
     case emptyReply
     case decoding(String)
@@ -25,6 +26,7 @@ enum AIError: LocalizedError {
     var errorDescription: String? {
         switch self {
         case .missingKey: "Add your AI API key in Settings to use the coach."
+        case .consentNeeded: "Allow Koach to send this request to your AI provider, then try again."
         case let .badResponse(code, body): "The AI service returned \(code): \(body.prefix(300))"
         case .emptyReply: "The AI service sent an empty reply. Try again."
         case let .decoding(detail): "Couldn't read the coach's answer: \(detail)"
@@ -61,6 +63,10 @@ final class AISettings {
     var model: String { didSet { save() } }
     var temperature: Double { didSet { save() } }
     var coachPersona: String { didSet { save() } }
+    /// Use Apple's on-device model when there is no key, or when the network is down.
+    var onDeviceFallback: Bool { didSet { save() } }
+    /// Raised when a request needs the user's consent first; RootView shows the consent sheet.
+    var consentPrompt = false
     var apiKey: String {
         didSet { Keychain.set(apiKey, for: Self.keychainAccount) }
     }
@@ -76,13 +82,24 @@ final class AISettings {
         temperature = defaults.object(forKey: "ai.temperature") as? Double ?? 0.6
         coachPersona = defaults.string(forKey: "ai.persona") ??
             "Direct, warm, evidence-based strength coach. Short sentences. Pushes hard but never at the cost of form or joints."
+        onDeviceFallback = defaults.object(forKey: "ai.onDevice") as? Bool ?? true
         apiKey = Keychain.get(Self.keychainAccount) ?? ""
     }
 
-    var isConfigured: Bool { !apiKey.isEmpty && !model.isEmpty }
+    var hasKey: Bool { !apiKey.isEmpty && !model.isEmpty }
+    var usesOnDeviceOnly: Bool { !hasKey && onDeviceFallback && OnDeviceProvider.isAvailable }
+    var isConfigured: Bool { hasKey || usesOnDeviceOnly }
 
     func makeProvider() throws -> AIProvider {
-        guard !apiKey.isEmpty else { throw AIError.missingKey }
+        if apiKey.isEmpty {
+            if usesOnDeviceOnly { return OnDeviceProvider() }
+            throw AIError.missingKey
+        }
+        let online = try makeOnlineProvider()
+        return onDeviceFallback && OnDeviceProvider.isAvailable ? FallbackProvider(primary: online, fallback: OnDeviceProvider()) : online
+    }
+
+    private func makeOnlineProvider() throws -> AIProvider {
         let url = URL(string: baseURL.trimmingCharacters(in: .whitespaces)) ?? URL(string: provider.defaultBaseURL)!
         switch provider {
         case .anthropic:
@@ -98,6 +115,7 @@ final class AISettings {
         defaults.set(model, forKey: "ai.model")
         defaults.set(temperature, forKey: "ai.temperature")
         defaults.set(coachPersona, forKey: "ai.persona")
+        defaults.set(onDeviceFallback, forKey: "ai.onDevice")
     }
 }
 

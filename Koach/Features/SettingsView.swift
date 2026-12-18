@@ -6,6 +6,8 @@ struct SettingsView: View {
     @State private var models: [String] = []
     @State private var status: String?
     @State private var testing = false
+    @State private var consentVersion = 0
+    @State private var showWeekly = false
     @Environment(\.modelContext) private var context
     @AppStorage(DemoData.flagKey) private var demoLoaded = false
 
@@ -44,10 +46,29 @@ struct SettingsView: View {
                     }
                     .disabled(settings.apiKey.isEmpty || testing)
                     if let status { Text(status).font(.callout).foregroundStyle(.secondary) }
+                    if !settings.apiKey.isEmpty {
+                        if settings.hasConsent {
+                            HStack {
+                                Label("Allowed to send to \(settings.provider.shortName)", systemImage: "checkmark.shield.fill")
+                                    .font(.callout).foregroundStyle(.green)
+                                Spacer()
+                                Button("Withdraw") { settings.revokeConsent(); consentVersion += 1 }.font(.callout)
+                            }
+                            .id(consentVersion)
+                        } else {
+                            Button { settings.consentPrompt = true } label: {
+                                Label("Review what's sent and allow", systemImage: "hand.raised")
+                            }
+                        }
+                    }
+                    Toggle("Use Apple Intelligence offline or without a key", isOn: $settings.onDeviceFallback)
+                    if settings.onDeviceFallback && !OnDeviceProvider.isAvailable {
+                        Text(OnDeviceProvider.unavailableReason).font(.caption).foregroundStyle(.secondary)
+                    }
                 } header: {
                     Text("AI coach")
                 } footer: {
-                    Text("Your key is stored in the iOS Keychain on this phone and is sent only to the provider above. Pick a vision-capable model so photo check-ins and food photos work.")
+                    Text("Your key is stored in the iOS Keychain on this phone and is sent only to the provider above. Pick a vision-capable model so photo check-ins and food photos work. Apple Intelligence runs on the phone for short text tasks; photos still need a key.")
                 }
 
                 Section("Coach style") {
@@ -59,6 +80,17 @@ struct SettingsView: View {
                 }
 
                 HealthSetupSection()
+
+                Section("Training") {
+                    NavigationLink { GymProfilesView() } label: { Label("Gyms and equipment", systemImage: "dumbbell") }
+                    Button { showWeekly = true } label: { Label("Weekly check-in", systemImage: "person.wave.2") }
+                }
+
+                Section {
+                    NavigationLink { BackupView() } label: { Label("Encrypted backup", systemImage: "lock.doc") }
+                } footer: {
+                    Text("Your data lives only on this iPhone. Export an encrypted backup before you change phones.")
+                }
 
                 Section {
                     Button { DemoData.load(into: context); demoLoaded = true } label: {
@@ -80,6 +112,8 @@ struct SettingsView: View {
                         .font(.callout).foregroundStyle(.secondary)
                 }
             }
+            .aiConsentGate()
+            .sheet(isPresented: $showWeekly) { WeeklyCheckInView() }
             .navigationTitle("Settings")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
@@ -96,6 +130,7 @@ struct SettingsView: View {
                 settings.model = Self.suggest(from: list, provider: settings.provider) ?? list.first ?? ""
             }
             status = "Connected. \(list.count) models available."
+            if !settings.hasConsent { settings.consentPrompt = true }
         } catch {
             status = error.localizedDescription
         }
