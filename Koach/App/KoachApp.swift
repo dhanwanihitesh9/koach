@@ -30,6 +30,9 @@ struct KoachApp: App {
 struct RootView: View {
     @AppStorage("onboarded") private var onboarded = false
     @State private var selection: AppTab = .today
+    @Environment(\.scenePhase) private var scenePhase
+    @Query(sort: \WorkoutSession.date, order: .reverse) private var sessions: [WorkoutSession]
+    @State private var alarmSession: WorkoutSession?
 
     var body: some View {
         TabView(selection: $selection) {
@@ -52,6 +55,27 @@ struct RootView: View {
         .sheet(isPresented: Binding(get: { !onboarded }, set: { if !$0 { onboarded = true } })) {
             OnboardingView { onboarded = true }
                 .interactiveDismissDisabled()
+        }
+        .sheet(item: $alarmSession) { s in
+            WorkoutAlarmSheet(session: s) { selection = .plan; PlanJump.request(s.date) }
+        }
+        .overlay { CelebrationOverlay() }
+        .onChange(of: scenePhase, initial: true) { _, phase in
+            if phase == .active { handleAlarmButtons() }
+        }
+    }
+
+    /// Applies what the workout alarm's buttons did while Koach was closed.
+    private func handleAlarmButtons() {
+        for (id, action) in AlarmInbox.drain() {
+            guard let s = sessions.first(where: { $0.alarmID == id }) else { continue }
+            switch action {
+            case .accepted:
+                s.alarmAccepted = true
+                selection = .today
+            case .options:
+                alarmSession = s
+            }
         }
     }
 }

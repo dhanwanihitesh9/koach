@@ -152,21 +152,30 @@ enum Reminders {
             trigger: UNCalendarNotificationTrigger(dateMatching: DateComponents(day: profile.photoDayOfMonth, hour: profile.checkInHour, minute: 30), repeats: true)))
     }
 
-    /// One-off reminder an hour before an accepted workout. (Phase 4 turns this into an alarm with snooze and postpone.)
-    static func scheduleWorkout(_ session: WorkoutSession) {
-        let id = "workout.\(Int(session.date.timeIntervalSince1970))"
+    /// Fallback when AlarmKit alarms aren't allowed: a time-sensitive notification before the workout.
+    static func scheduleWorkout(_ session: WorkoutSession, at fireDate: Date? = nil) {
+        let id = workoutID(session)
         let center = UNUserNotificationCenter.current()
         center.removePendingNotificationRequests(withIdentifiers: [id])
-        let fire = session.date.addingTimeInterval(-3600)
+        let fire = fireDate ?? session.date.addingTimeInterval(-3600)
         guard fire > .now else { return }
         let content = UNMutableNotificationContent()
-        content.title = "\(session.title) in 1 hour"
+        let minutes = Int(session.date.timeIntervalSince(fire) / 60)
+        content.title = minutes >= 5 ? "\(session.title) in \(minutes) min" : "\(session.title) now"
         content.body = "\(session.exercises.count) exercises, about \(session.totalSets) sets. Your plan is ready."
         content.sound = .default
         content.interruptionLevel = .timeSensitive
         let comps = Calendar.current.dateComponents([.year, .month, .day, .hour, .minute], from: fire)
         center.add(UNNotificationRequest(identifier: id, content: content,
                                          trigger: UNCalendarNotificationTrigger(dateMatching: comps, repeats: false)))
+    }
+
+    static func cancelWorkout(_ session: WorkoutSession) {
+        UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: [workoutID(session)])
+    }
+
+    private static func workoutID(_ session: WorkoutSession) -> String {
+        "workout.\(Int((session.createdAt ?? session.date).timeIntervalSince1970))"
     }
 
     static func restDone(in seconds: Int, next: String) {

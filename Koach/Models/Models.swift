@@ -41,6 +41,12 @@ final class WorkoutSession {
     var maxHeartRate: Double?
     var activeCalories: Double?
     var savedToHealth: Bool = false
+    /// Discipline: when the session was created, and how its alarm was handled.
+    var createdAt: Date?
+    var alarmID: String?
+    var alarmAccepted: Bool = false
+    var snoozeCount: Int = 0
+    var postponeCount: Int = 0
     @Relationship(deleteRule: .cascade, inverse: \ExerciseEntry.session)
     var exercises: [ExerciseEntry] = []
 
@@ -49,6 +55,7 @@ final class WorkoutSession {
         self.title = title
         self.focus = focus
         self.statusRaw = SessionStatus.planned.rawValue
+        self.createdAt = .now
         self.coachNote = coachNote
         self.warmup = warmup
     }
