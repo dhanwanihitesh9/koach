@@ -6,8 +6,26 @@ import UserNotifications
 struct KoachApp: App {
     @State private var settings = AISettings()
 
+    let container: ModelContainer = {
+        do {
+            return try ModelContainer(for:
+                WorkoutSession.self,
+                ExerciseEntry.self,
+                SetEntry.self,
+                BodyCheckIn.self,
+                FoodEntry.self,
+                BodyMeasurement.self,
+                Friend.self,
+                WaterEntry.self,
+                InjuryEntry.self)
+        } catch {
+            fatalError("Could not open Koach's data store: \(error)")
+        }
+    }()
+
     init() {
         UNUserNotificationCenter.current().delegate = NotificationDelegate.shared
+        WatchLink.shared.activate(container: container)
     }
 
     var body: some Scene {
@@ -16,17 +34,7 @@ struct KoachApp: App {
                 .environment(settings)
                 .tint(Theme.accent)
         }
-        .modelContainer(for: [
-            WorkoutSession.self,
-            ExerciseEntry.self,
-            SetEntry.self,
-            BodyCheckIn.self,
-            FoodEntry.self,
-            BodyMeasurement.self,
-            Friend.self,
-            WaterEntry.self,
-            InjuryEntry.self,
-        ])
+        .modelContainer(container)
     }
 }
 
@@ -85,7 +93,7 @@ struct RootView: View {
         }
         .onChange(of: scenePhase, initial: true) { _, phase in
             if phase == .active { handleAlarmButtons() }
-            if phase != .inactive { WidgetSync.refresh(context) }
+            if phase != .inactive { WidgetSync.refresh(context); WatchLink.shared.push() }
         }
     }
 
