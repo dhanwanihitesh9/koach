@@ -7,22 +7,28 @@ so it can be coloured and tapped on its own.
 | File | What it makes | Regenerate |
 | --- | --- | --- |
 | `body2d.py` | Front and back muscle map (`Koach/Features/Anatomy/BodyMap2DData.swift`) | `python3 docs/anatomy/body2d.py Koach/Features/Anatomy/BodyMap2DData.swift preview.png` |
-| `body3d.py` | Anatomical 3D body: lofted base body plus one mesh per muscle head (`Koach/Features/Anatomy/Body3DData.swift`) | `python3 docs/anatomy/body3d.py Koach/Features/Anatomy/Body3DData.swift preview.png [anatomy-preview.png]` |
+| `sculpt3d.py` | Sculpted 3D écorché, one mesh per named muscle (`Koach/Features/Anatomy/Body3DData.swift`) | `pip install scikit-image pyfqmr` then `python3 docs/anatomy/sculpt3d.py Koach/Features/Anatomy/Body3DData.swift preview` (about 2.5 minutes) |
 
 The optional second argument writes a preview image (the 3D preview needs numpy). Shapes on the body's
 left are mirrored to the right automatically.
 
-## 3D body (v2)
+## 3D body (v5, sculpted)
 
-Each muscle head is a patch laid on the base body and described by keyframes along its length (where it
-starts and ends across the surface, and how thick its belly is). Edges taper into the surface, so neighbouring
-heads read as separate muscles. Every patch carries its anatomical name (for example "Pectoralis major,
-sternal head" or "Semimembranosus") and the training region it counts toward. Tendons and muscles Koach does
-not track on their own (serratus anterior, sartorius, fibularis longus, Achilles tendon) are shown and
-named but have no region. Deep muscles (rhomboids, transversus abdominis) sit under the superficial layer and
-show up with Isolate.
+Built the way a sculptor blocks out an écorché, but in code:
+1. A deep layer (skull and face, ribcage, pelvis, scapula, clavicle, bones, joints, hands with fingers, feet
+   with toes) made of ellipsoids and rounded cones fused with a smooth union.
+2. Every muscle is a bundle of fibres; each fibre is a spindle from origin to insertion that swells into a
+   belly and tapers into tendon. Fibres of one muscle fuse softly; different muscles meet with a tight blend,
+   leaving the crease between them. Fibre paths are snapped onto the deep layer.
+3. The combined signed-distance field is meshed with marching cubes (4 mm), simplified to about 110k
+   triangles, and each triangle is labelled with the muscle or body part it belongs to (114 pieces, left
+   and right separate). Normals come from the field gradient, so shading is smooth across piece borders.
 
-The preview renderer culls back faces, so a broken triangle winding shows up as holes in the preview.
+Each piece carries its anatomical name and the training region it counts toward. Tendons and muscles Koach
+does not track on their own (serratus anterior, sartorius, fibularis longus, Achilles tendon) are named but
+have no region. Deep muscles (rhomboids, transversus abdominis) show up with Isolate.
+
+The preview renderer culls back faces, so broken triangle winding would show up as holes in the preview.
 
 In the app: drag in any direction to rotate, pinch to zoom, tap for the name, Front/Back/Left/Right
 presets, Spin, Isolate, Anatomy colours, and a searchable list of every muscle.

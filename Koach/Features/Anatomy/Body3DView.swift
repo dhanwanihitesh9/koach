@@ -2,17 +2,17 @@ import SwiftUI
 import RealityKit
 import UIKit
 
-/// Builds RealityKit meshes from the generated grids in Body3DData (see docs/anatomy/body3d.py). Built once and cached.
+/// Builds RealityKit meshes from the generated sculpt in Body3DData (see docs/anatomy/sculpt3d.py). Built once and cached.
 @MainActor
 enum Body3DMeshes {
-    enum Side: String { case left = "L", right = "R", centre = "C" }
+    typealias Side = Body3DData.Side
 
     struct Piece {
         let partIndex: Int
-        let side: Side
         let mesh: MeshResource
         var part: Body3DData.Part { Body3DData.parts[partIndex] }
-        var entityName: String { "p:\(partIndex):\(side.rawValue)" }
+        var side: Side { part.side }
+        var entityName: String { "p:\(partIndex):\(part.side.rawValue)" }
     }
 
     private static var cache: [Piece]?
@@ -21,66 +21,37 @@ enum Body3DMeshes {
         if let cache { return cache }
         var out: [Piece] = []
         for (i, part) in Body3DData.parts.enumerated() {
-            guard let data = Data(base64Encoded: part.data) else { continue }
-            let raw: [Int16] = data.withUnsafeBytes { Array($0.bindMemory(to: Int16.self)) }
+            guard let pData = Data(base64Encoded: part.positions),
+                  let nData = Data(base64Encoded: part.normals),
+                  let iData = Data(base64Encoded: part.indices) else { continue }
+            let rawP: [Int16] = pData.withUnsafeBytes { Array($0.bindMemory(to: Int16.self)) }
+            let rawN: [Int8] = nData.withUnsafeBytes { Array($0.bindMemory(to: Int8.self)) }
+            let rawI: [UInt16] = iData.withUnsafeBytes { Array($0.bindMemory(to: UInt16.self)) }
             let k = 1 / Body3DData.scale
-            var points: [SIMD3<Float>] = []
-            points.reserveCapacity(raw.count / 3)
-            var j = 0
-            while j + 2 < raw.count {
-                points.append(SIMD3(Float(Int16(littleEndian: raw[j])) * k,
-                                    Float(Int16(littleEndian: raw[j + 1])) * k,
-                                    Float(Int16(littleEndian: raw[j + 2])) * k))
-                j += 3
+            let count = rawP.count / 3
+            guard count > 0, rawN.count >= count * 3 else { continue }
+            var positions: [SIMD3<Float>] = []
+            var normals: [SIMD3<Float>] = []
+            positions.reserveCapacity(count)
+            normals.reserveCapacity(count)
+            for v in 0..<count {
+                positions.append(SIMD3(Float(Int16(littleEndian: rawP[3 * v])) * k,
+                                       Float(Int16(littleEndian: rawP[3 * v + 1])) * k,
+                                       Float(Int16(littleEndian: rawP[3 * v + 2])) * k))
+                let n = SIMD3(Float(rawN[3 * v]), Float(rawN[3 * v + 1]), Float(rawN[3 * v + 2]))
+                normals.append(simd_length(n) > 0 ? simd_normalize(n) : SIMD3(0, 1, 0))
             }
-            let tris = gridTriangles(rows: part.rows, cols: part.cols, wrap: part.wrap)
-            let sides: [Side] = part.mirror ? [.left, .right] : [.centre]
-            for side in sides {
-                var p = points
-                var t = tris
-                if side == .right {
-                    p = p.map { SIMD3(-$0.x, $0.y, $0.z) }
-                    var m = 0
-                    while m + 2 < t.count { t.swapAt(m + 1, m + 2); m += 3 }
-                }
-                var d = MeshDescriptor(name: "\(part.name)-\(side.rawValue)")
-                d.positions = MeshBuffers.Positions(p)
-                d.normals = MeshBuffers.Normals(vertexNormals(p, t))
-                d.primitives = .triangles(t)
-                if let mesh = try? MeshResource.generate(from: [d]) {
-                    out.append(Piece(partIndex: i, side: side, mesh: mesh))
-                }
+            let indices = rawI.map { UInt32(UInt16(littleEndian: $0)) }
+            var d = MeshDescriptor(name: "\(part.name)-\(part.side.rawValue)")
+            d.positions = MeshBuffers.Positions(positions)
+            d.normals = MeshBuffers.Normals(normals)
+            d.primitives = .triangles(indices)
+            if let mesh = try? MeshResource.generate(from: [d]) {
+                out.append(Piece(partIndex: i, mesh: mesh))
             }
         }
         cache = out
         return out
-    }
-
-    /// Two triangles per grid cell, wound so the outside faces the camera.
-    static func gridTriangles(rows: Int, cols: Int, wrap: Bool) -> [UInt32] {
-        var out: [UInt32] = []
-        let cMax = wrap ? cols : cols - 1
-        out.reserveCapacity((rows - 1) * cMax * 6)
-        for i in 0..<(rows - 1) {
-            for j in 0..<cMax {
-                let a = UInt32(i * cols + j), b = UInt32((i + 1) * cols + j)
-                let c = UInt32(i * cols + (j + 1) % cols), d = UInt32((i + 1) * cols + (j + 1) % cols)
-                out += [a, b, c, c, b, d]
-            }
-        }
-        return out
-    }
-
-    static func vertexNormals(_ p: [SIMD3<Float>], _ t: [UInt32]) -> [SIMD3<Float>] {
-        var n = [SIMD3<Float>](repeating: .zero, count: p.count)
-        var m = 0
-        while m + 2 < t.count {
-            let a = Int(t[m]), b = Int(t[m + 1]), c = Int(t[m + 2])
-            let f = simd_cross(p[b] - p[a], p[c] - p[a])
-            n[a] += f; n[b] += f; n[c] += f
-            m += 3
-        }
-        return n.map { simd_length($0) > 1e-12 ? simd_normalize($0) : SIMD3(0, 1, 0) }
     }
 }
 
@@ -94,7 +65,7 @@ struct Body3DView: View {
     @State private var body3D = Entity()
     @State private var camera = PerspectiveCamera()
     @State private var selectedPart: Int?
-    @State private var selectedSide: Body3DMeshes.Side = .left
+    @State private var selectedSide: Body3DData.Side = .left
     @State private var yaw: Float = 0
     @State private var pitch: Float = 0.06
     @State private var zoom: Float = 1
@@ -171,7 +142,7 @@ struct Body3DView: View {
         .sheet(isPresented: $showList) {
             MuscleListSheet { index in
                 showList = false
-                select(part: index, side: .left, focus: true)
+                select(part: index, side: Body3DData.parts[index].side, focus: true)
             }
             .presentationDetents([.medium, .large])
         }
@@ -259,18 +230,18 @@ struct Body3DView: View {
             selectedPart = nil
             selected = nil
         } else {
-            select(part: i, side: Body3DMeshes.Side(rawValue: String(bits[2])) ?? .left, focus: false)
+            select(part: i, side: Body3DData.Side(rawValue: String(bits[2])) ?? .left, focus: false)
         }
     }
 
-    private func select(part i: Int, side: Body3DMeshes.Side, focus: Bool) {
+    private func select(part i: Int, side: Body3DData.Side, focus: Bool) {
         let part = Body3DData.parts[i]
         selectedPart = i
         selectedSide = side
         selected = part.region.flatMap(Muscle.init(rawValue:))
         guard focus else { return }
         spinning = false
-        yaw = side == .right ? part.facing : -part.facing
+        yaw = -part.facing
         pitch = 0.06
         focusY = part.centreY
         zoom = 1.9
