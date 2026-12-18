@@ -48,4 +48,5 @@ grey studio background) into `Koach/Assets.xcassets/Turntable`: each figure is c
 the same height and centre, and stored as a JPEG plus an alpha mask. `PhotoTurntableView` plays them
 as a drag-to-turn 360° view ("360 photo" on the Muscles screen). The renders only cover the front
 and back, so the two side views are bridged by a cross-fade, and three frames are mirrored to fill
-the other half of the turn. This layer shows no training colours; those stay on the Map and 3D body.
+the other half of the turn. This layer shows no training colours; those stay on the Map and 3D body. The 3D body is the main
+360° view; the photo layer is a look-only extra until a full, evenly spaced image set (every 10-15°) exists.

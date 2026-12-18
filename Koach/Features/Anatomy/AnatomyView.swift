@@ -5,7 +5,7 @@ import SwiftData
 struct AnatomyView: View {
     @Query(sort: \WorkoutSession.date, order: .reverse) private var sessions: [WorkoutSession]
     @State private var mode: BodyMapMode = .load
-    @State private var style: Style = .map
+    @State private var style: Style = .body3D
     @State private var selected: Muscle?
     @State private var profile = ProfileStore.load()
 
