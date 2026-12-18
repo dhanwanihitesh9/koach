@@ -2,6 +2,8 @@
 
 _Last updated: 18 December 2026_
 
+The published version of this policy is at https://hiteshdhanwani.com/koach/privacy/ (source: the App Store kit in the project files). Support: https://hiteshdhanwani.com/koach/support/
+
 Koach is a free iPhone app for planning and logging strength training. It has no accounts and no servers.
 
 ## What Koach stores
@@ -37,4 +39,4 @@ a new training or diet plan.
 
 ## Contact
 
-Open an issue at https://github.com/dhanwanihitesh9/koach/issues.
+See https://hiteshdhanwani.com/koach/support/.
