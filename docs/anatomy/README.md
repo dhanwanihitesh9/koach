@@ -35,10 +35,11 @@ presets, Spin, Isolate, Anatomy colours, and a searchable list of every muscle.
 
 ## Training load colours
 
-`MuscleStats.load` sums completed working sets (primary 1.0, secondary 0.5) and fades each set with a 4-day
-half-life. At a steady weekly volume the load settles near 0.9 x weekly sets, so it is read against the top
-of each muscle's weekly target: pale = barely trained or fading, deep red = fully trained, near-black =
-overreaching (above 1.2). A balanced body is one even dark shade; the Evenness score measures that.
+`MuscleStats.load` counts sessions: each completed session that trains a muscle adds one step (primary 1.0,
+secondary 0.5, once per session) and each step fades with a 7-day half-life. So every session makes the muscle
+a little darker and it fades back when left alone. The load is read against the level reached by training a
+muscle twice a week (`targetSessionsPerWeek`): pale = barely trained or fading, deep red = fully trained,
+near-black = overreaching (above 1.2). A balanced body is one even dark shade; the Evenness score measures that.
 
 ## 360° photo layer
 

@@ -250,32 +250,40 @@ enum MuscleStats {
         return totals
     }
 
-    /// Training load: every completed working set counts, then fades with a half-life (default 4 days), so a muscle
-    /// that keeps getting trained stays "dark" and one that is left alone fades back to light.
-    /// At a steady weekly volume V the load settles near 0.9 x V, so it can be read against the weekly target.
-    static func load(_ sessions: [WorkoutSession], now: Date = .now, halfLifeDays: Double = 4) -> [Muscle: Double] {
+    /// Training load: every completed session that trains a muscle makes it a little darker
+    /// (primary target 1.0, secondary 0.5, counted once per session however many sets), and each session's
+    /// share fades with a half-life (default 7 days). So a muscle trained often stays dark, one left alone fades
+    /// back to light, and a body trained evenly shows one even shade.
+    static func load(_ sessions: [WorkoutSession], now: Date = .now, halfLifeDays: Double = loadHalfLifeDays) -> [Muscle: Double] {
         var totals: [Muscle: Double] = [:]
         let lambda = log(2) / (halfLifeDays * 86_400)
         for s in sessions where s.status == .completed {
             let when = s.finishedAt ?? s.date
             let age = now.timeIntervalSince(when)
-            guard age >= 0, age < 60 * 86_400 else { continue }
+            guard age >= 0, age < 90 * 86_400 else { continue }
             let decay = exp(-lambda * age)
-            for e in s.exercises {
-                let sets = Double(e.sets.filter { $0.done && !$0.isWarmup }.count)
-                guard sets > 0 else { continue }
+            var credit: [Muscle: Double] = [:]
+            for e in s.exercises where e.sets.contains(where: { $0.done && !$0.isWarmup }) {
                 for (m, c) in ExerciseCatalog.credits(forName: e.name, id: e.catalogID, muscleLabel: e.muscle) {
-                    totals[m, default: 0] += c * sets * decay
+                    credit[m] = max(credit[m] ?? 0, c)
                 }
             }
+            for (m, c) in credit { totals[m, default: 0] += c * decay }
         }
         return totals
     }
 
-    /// Load as a share of the top of the muscle's weekly target: about 1 means "fully trained", above 1.2 is overreaching.
+    static let loadHalfLifeDays = 7.0
+    /// Sessions a week per muscle that count as "fully trained" (research supports about twice a week).
+    static let targetSessionsPerWeek = 2.0
+
+    /// Load against the steady level reached by training a muscle `targetSessionsPerWeek` times a week:
+    /// about 1 means "fully trained", above 1.2 is overreaching, near 0 is untrained or faded.
     static func loadRatio(_ load: [Muscle: Double]) -> [Muscle: Double] {
+        let meanLifeDays = loadHalfLifeDays / log(2)
+        let steady = targetSessionsPerWeek * meanLifeDays / 7
         var out: [Muscle: Double] = [:]
-        for (m, l) in load where l > 0.05 { out[m] = l / m.weeklyTarget.upperBound }
+        for (m, l) in load where l > 0.01 { out[m] = l / steady }
         return out
     }
 

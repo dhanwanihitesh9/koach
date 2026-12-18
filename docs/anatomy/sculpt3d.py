@@ -237,6 +237,7 @@ class Fibre:
     def __init__(self, pts, w, t, e0=0.25, e1=0.25, peak=0.5, M=22):
         P = np.array(pts, float)
         self.ctrl = P
+        self.e0, self.e1 = e0, e1
         s = np.linspace(0, 1, M)
         self.C = catmull(P, s)
         g = math.log(0.5) / math.log(min(max(peak, 0.05), 0.95))
@@ -282,10 +283,27 @@ class Fibre:
         # never report "inside" further than the widest radius from the core
         return np.maximum((k - 1.0) * np.minimum(a, b), np.linalg.norm(d, axis=1) - np.maximum(a, b))
 
+    def locate(self, P):
+        """Distance to the core path, position along it (0..1) and the local fibre direction."""
+        C = self.C
+        A = C[:-1]; Bv = C[1:] - C[:-1]
+        l2 = (Bv * Bv).sum(1)
+        PA = P[:, None, :] - A[None]
+        t = np.clip((PA * Bv[None]).sum(2) / l2[None], 0, 1)
+        Q = A[None] + t[..., None] * Bv[None]
+        d2 = ((P[:, None, :] - Q) ** 2).sum(2)
+        i = np.argmin(d2, 1)
+        n = np.arange(len(P))
+        tt = t[n, i]
+        T = self.T[i] * (1 - tt)[:, None] + self.T[i + 1] * tt[:, None]
+        T /= np.linalg.norm(T, axis=1, keepdims=True) + 1e-12
+        return self.sdf(P), (i + tt) / (len(C) - 1), T
+
     def mirrored(self):
         f = Fibre.__new__(Fibre)
         M = np.array([-1.0, 1, 1])
         f.ctrl = self.ctrl * M; f.C = self.C * M; f.a, f.b = self.a, self.b
+        f.e0, f.e1 = self.e0, self.e1
         f.T, f.O = self.T * M, self.O * M
         f.B = np.cross(f.T, f.O)
         lo, hi = self.lo * M, self.hi * M
@@ -390,7 +408,19 @@ def define_muscles():
            + [fibre([(0.125, 1.1, -0.035), (0.14, 1.04, 0.0), (0.13, 0.99, 0.04)], 0.035, 0.026, 0.5, 0.5)], k=0.012)
     muscle("Transversus abdominis (deep)", "transverseAbdominis",
            [fibre([(0.11, 1.15, 0.03), (0.08, 1.0, 0.07)], 0.03, 0.006, 0.6, 0.6, lift=-0.004)])
+    muscle("Linea semilunaris (rectus sheath edge)", None, [
+        fibre([(0.075, 1.3, 0.09), (0.076, 1.15, 0.096), (0.062, 1.0, 0.092), (0.03, 0.885, 0.082)], 0.008, 0.004, 0.8, 0.8,
+              lift=0.006)], kind="tendon")
+    muscle("Inguinal ligament", None, [
+        fibre([(0.128, 0.985, 0.062), (0.08, 0.93, 0.08), (0.02, 0.88, 0.082)], 0.011, 0.004, 0.8, 0.8, lift=0.006)],
+           kind="tendon")
     # ---- back
+    muscle("Thoracolumbar fascia", None,
+           sheet((0.0, 1.16, -0.092), (0.0, 0.93, -0.088), (0.082, 1.06, -0.082), (0.062, 0.96, -0.08), 5, 0.03, 0.006,
+                 0.8, 0.8, lift=0.012), kind="tendon", k=0.01)
+    muscle("Supraspinous ligament line", None, [
+        fibre([(0.0, 1.6, -0.06), (0.0, 1.45, -0.085), (0.0, 1.25, -0.095), (0.0, 1.05, -0.095)], 0.009, 0.004, 0.8, 0.8,
+              lift=0.008)], kind="tendon")
     muscle("Trapezius, middle and lower fibres", "trapsMidLower",
            sheet((0.0, 1.49, -0.072), (0.0, 1.40, -0.088), (0.168, 1.468, -0.03), (0.075, 1.43, -0.1), 4, 0.03, 0.016, 0.4, 0.3)
            + fan((0.0, 1.38, -0.092), (0.0, 1.18, -0.088), (0.075, 1.418, -0.1), 4, 0.028, 0.012, e0=0.3, e1=0.3, peak=0.6),
@@ -459,6 +489,12 @@ def define_muscles():
         fibre([(0.135, 0.45, 0.02), (0.138, 0.3, 0.025), (0.12, 0.13, 0.035), (0.115, 0.05, 0.08)], 0.02, 0.015, 0.4, 0.3, 0.35)])
     muscle("Fibularis (peroneus) longus", None, [
         fibre([(0.146, 0.47, -0.005), (0.148, 0.34, -0.01), (0.135, 0.18, -0.02), (0.125, 0.09, -0.025)], 0.024, 0.018, 0.4, 0.2, 0.35)])
+    muscle("Tibia, bare shin surface", None, [
+        fibre([(0.083, 0.46, 0.045), (0.08, 0.3, 0.045), (0.078, 0.14, 0.048), (0.08, 0.075, 0.05)], 0.013, 0.004, 0.7, 0.8,
+              lift=0.003)], kind="tendon")
+    muscle("Ankle retinaculum", None, [
+        fibre([(0.07, 0.085, 0.05), (0.1, 0.09, 0.07), (0.135, 0.085, 0.045)], 0.012, 0.004, 0.8, 0.8, lift=0.004)],
+           kind="tendon")
     muscle("Patellar tendon", None, [fibre([(0.1, 0.49, 0.05), (0.1, 0.45, 0.04)], 0.018, 0.007, 0.9, 0.9)], kind="tendon")
     # ---- shoulder and arm
     muscle("Deltoid, anterior head", "deltsFront",
@@ -586,10 +622,116 @@ def split(V, F, N, lab, ents):
         name, region, kind, side, g, k = ents[idx]
         Vp = V[used]; Np = N[used]
         n = Np.mean(0)
-        parts.append(dict(name=name, region=region, kind=kind, side=side, V=Vp, N=Np, F=inv.reshape(-1, 3),
+        parts.append(dict(ent=idx, name=name, region=region, kind=kind, side=side, V=Vp, N=Np, F=inv.reshape(-1, 3),
                           facing=math.atan2(n[0], n[2]), centreY=float(Vp[:, 1].mean())))
     # merge tiny fragments into nothing (rare label noise)
     return [p for p in parts if len(p["F"]) >= 6]
+
+def integrate(V, F, D):
+    """Scalar field whose change along every mesh edge best matches direction field D (least squares)."""
+    from scipy.sparse import coo_matrix
+    from scipy.sparse.linalg import lsqr
+    E = np.unique(np.sort(np.concatenate([F[:, [0, 1]], F[:, [1, 2]], F[:, [2, 0]]]), 1), axis=0)
+    i, j = E[:, 0], E[:, 1]
+    Dm = D[i] + D[j] * np.sign((D[i] * D[j]).sum(1) + 1e-9)[:, None]
+    Dm /= np.linalg.norm(Dm, axis=1, keepdims=True) + 1e-12
+    rhs = ((V[j] - V[i]) * Dm).sum(1)
+    n = len(E)
+    A = coo_matrix((np.concatenate([-np.ones(n), np.ones(n), [1.0]]),
+                    (np.concatenate([np.arange(n), np.arange(n), [n]]), np.concatenate([i, j, [0]]))),
+                   shape=(n + 1, len(V))).tocsr()
+    return lsqr(A, np.concatenate([rhs, [0.0]]), atol=1e-8, btol=1e-8, iter_lim=4000)[0]
+
+
+def neighbours(n, F):
+    nb = [[] for _ in range(n)]
+    for a, b, c in F:
+        nb[a] += [b, c]; nb[b] += [a, c]; nb[c] += [a, b]
+    return nb
+
+
+def cut(V, N, UV, F, f):
+    """Split triangles along the zero line of per-vertex field f. Returns new arrays and a per-triangle side (f < 0)."""
+    V, N, UV, f = list(V), list(N), list(UV), list(f)
+    cache = {}
+
+    def mid(a, b):
+        key = (min(a, b), max(a, b))
+        if key not in cache:
+            t = f[a] / (f[a] - f[b])
+            V.append(V[a] + (V[b] - V[a]) * t)
+            nn = N[a] + (N[b] - N[a]) * t
+            N.append(nn / (np.linalg.norm(nn) + 1e-12))
+            UV.append(UV[a] + (UV[b] - UV[a]) * t)
+            f.append(0.0)
+            cache[key] = len(V) - 1
+        return cache[key]
+
+    tris, side = [], []
+    for tri in F:
+        neg = [f[v] < 0 for v in tri]
+        if all(neg) or not any(neg):
+            tris.append(tri); side.append(neg[0]); continue
+        # rotate so the lone vertex comes first
+        lone = [k for k in range(3) if neg[k] != (sum(neg) == 2)][0] if sum(neg) in (1, 2) else 0
+        a, b, c = tri[lone], tri[(lone + 1) % 3], tri[(lone + 2) % 3]
+        ab, ac = mid(a, b), mid(a, c)
+        lone_neg = f[a] < 0
+        tris.append([a, ab, ac]); side.append(lone_neg)
+        tris.append([ab, b, c]); side.append(not lone_neg)
+        tris.append([ab, c, ac]); side.append(not lone_neg)
+    return np.array(V), np.array(N), np.array(UV), np.array(tris), np.array(side)
+
+
+def fibre_attrs(parts, ents):
+    """Per-vertex fibre direction -> texture coordinates for the striation texture, and white tendon ends.
+
+    u runs across the fibres and v along them (metres, integrated over the mesh so the texture flows smoothly),
+    so a texture that varies along u draws lines parallel to the muscle fibres. Muscle pieces are cut along a
+    smooth line into belly and tendon sub-pieces."""
+    out = []
+    for p in parts:
+        V, N, F = p["V"], p["N"], p["F"]
+        g = ents[p["ent"]][4]
+        prims = getattr(g, "prims", [g])
+        if p["kind"] not in ("muscle", "tendon") or not hasattr(prims[0], "locate"):
+            p["UV"] = np.zeros((len(V), 2)); out.append(p); continue
+        best = np.full(len(V), np.inf); T = np.zeros((len(V), 3)); TL = np.zeros(len(V))
+        for fb in prims:
+            d, sv, tv = fb.locate(V)
+            b = d < best
+            best[b] = d[b]; T[b] = tv[b]
+            # tendon length at each end grows as the end tapers
+            TL[b] = np.where(sv[b] < 0.5, sv[b] / (0.15 * (1 - fb.e0) + 1e-6), (1 - sv[b]) / (0.15 * (1 - fb.e1) + 1e-6))
+        nb = neighbours(len(V), F)
+        for _ in range(4):
+            T2 = T.copy()
+            for i, ns in enumerate(nb):
+                if ns:
+                    q = T[ns]; q = q * np.sign((q @ T[i]) + 1e-9)[:, None]
+                    T2[i] = T[i] + q.mean(0)
+            T = T2 - (T2 * N).sum(1, keepdims=True) * N
+            T /= np.linalg.norm(T, axis=1, keepdims=True) + 1e-12
+        B = np.cross(T, N); B /= np.linalg.norm(B, axis=1, keepdims=True) + 1e-12
+        UV = np.stack([integrate(V, F, B), integrate(V, F, T)], 1)
+        p["UV"] = UV
+        if p["kind"] == "muscle":
+            fld = np.minimum(TL, 2.0) - 1.0
+            for _ in range(6):
+                fld = np.array([0.5 * fld[i] + 0.5 * fld[ns].mean() if ns else fld[i] for i, ns in enumerate(nb)])
+            fld = np.where(np.abs(fld) < 1e-4, 1e-4, fld)
+            if (fld < 0).any() and (fld > 0).any():
+                V2, N2, UV2, F2, side = cut(V, N, UV, F, fld)
+                for sel, kind in ((~side, "muscle"), (side, "tendon")):
+                    Fi = F2[sel]
+                    if len(Fi) < 6:
+                        continue
+                    used, inv = np.unique(Fi.ravel(), return_inverse=True)
+                    q = dict(p); q.update(kind=kind, V=V2[used], N=N2[used], UV=UV2[used], F=inv.reshape(-1, 3))
+                    out.append(q)
+                continue
+        out.append(p)
+    return out
 
 # ---------------------------------------------------------------- Swift export
 
@@ -605,7 +747,9 @@ def swift(path, parts):
              "        let name: String", "        let region: String?", "        let kind: Kind", "        let side: Side",
              "        /// Yaw (radians) that turns this part toward the camera, and its centre height.",
              "        let facing: Float", "        let centreY: Float",
-             "        let positions: String", "        let normals: String", "        let indices: String", "    }",
+             "        let positions: String", "        let normals: String", "        let indices: String",
+             "        /// Int16 pairs (metres x scale): across and along the muscle fibres, for the striation texture.",
+             "        let fibreUV: String", "    }",
              "    enum Kind { case base, skin, muscle, tendon }",
              "    enum Side: String { case left = \"L\", right = \"R\", centre = \"C\" }", "",
              f"    static let scale: Float = {SCALE:g}", "",
@@ -615,20 +759,60 @@ def swift(path, parts):
         q = np.round(p["V"] * SCALE).astype("<i2").tobytes()
         nq = np.round(p["N"] * 127).astype("<i1").tobytes()
         iq = p["F"].astype("<u2").tobytes()
+        uq = np.round(p["UV"] * SCALE).astype("<i2").tobytes()
         region = f'"{p["region"]}"' if p["region"] else "nil"
         lines.append(f'        Part(name: "{p["name"]}", region: {region}, kind: .{p["kind"]}, side: .{side_name[p["side"]]}, '
                      f'facing: {p["facing"]:.3f}, centreY: {p["centreY"]:.3f},')
         lines.append(f'             positions: "{base64.b64encode(q).decode()}",')
         lines.append(f'             normals: "{base64.b64encode(nq).decode()}",')
-        lines.append(f'             indices: "{base64.b64encode(iq).decode()}"),')
+        lines.append(f'             indices: "{base64.b64encode(iq).decode()}",')
+        lines.append(f'             fibreUV: "{base64.b64encode(uq).decode()}"),')
     lines += ["    ]", "}"]
     open(path, "w").write("\n".join(lines) + "\n")
 
 # ---------------------------------------------------------------- preview renderer
 
 
+UV_TILE = (0.06, 0.15)  # metres covered by one texture tile across / along the fibres (Body3DView uses the same)
+
+
+def fibre_texture(n=256, seed=7):
+    """Tileable striation texture: fine grooves running along v (the fibre direction), gently wavy."""
+    rng = np.random.default_rng(seed)
+    x = np.arange(n)[None, :].astype(float); y = np.arange(n)[:, None].astype(float)
+    wob = sum(rng.uniform(0.3, 1.0) * np.sin(2 * np.pi * (k * y / n + rng.uniform())) for k in (1, 2, 3))
+    xs = (x + wob) % n
+    val = np.zeros((n, n))
+    pos = 0.0
+    while pos < n - 4:
+        w = rng.uniform(1.0, 2.2); depth = rng.uniform(0.5, 1.0)
+        d = np.abs(((xs - pos) + n / 2) % n - n / 2)
+        val = np.maximum(val, depth * np.exp(-(d / w) ** 2))
+        pos += rng.uniform(5.0, 10.0)
+    # occasional breaks along the fibre so lines read as bundles, not a barcode
+    breaks = 0.75 + 0.25 * np.sin(2 * np.pi * (2 * y / n + 3 * x / n))
+    tex = 1.0 - 0.32 * val * breaks
+    return np.clip(tex * 255, 0, 255).astype(np.uint8)
+
+
+FIBRE_TEX = None
+
+
+def stripe(uv, kind):
+    global FIBRE_TEX
+    if FIBRE_TEX is None:
+        FIBRE_TEX = fibre_texture()
+    n = FIBRE_TEX.shape[0]
+    xi = np.floor(uv[:, 0] / UV_TILE[0] * n).astype(int) % n
+    yi = np.floor(uv[:, 1] / UV_TILE[1] * n).astype(int) % n
+    v = FIBRE_TEX[yi, xi] / 255.0
+    return 1 - (1 - v) * (0.45 if kind == "tendon" else 1.0)
+
+
 def colour(p, scheme, ratios=None):
     k = p["kind"]
+    if scheme == "reference":
+        return np.array({"skin": (214, 152, 132), "tendon": (240, 232, 216), "base": (150, 62, 52)}.get(k, (198, 86, 68)), float)
     if scheme == "sculpt":
         return np.array([168, 168, 172.0])
     if k == "skin":
@@ -675,16 +859,23 @@ def render(parts, yaw_deg, W=420, H=860, scheme="sculpt", pitch_deg=3, ratios=No
         A, B, C = V[F[:, 0]], V[F[:, 1]], V[F[:, 2]]
         pts = bary[:, 0, None, None] * A + bary[:, 1, None, None] * B + bary[:, 2, None, None] * C
         nrm = bary[:, 0, None, None] * N[F[:, 0]] + bary[:, 1, None, None] * N[F[:, 1]] + bary[:, 2, None, None] * N[F[:, 2]]
+        UV = p.get("UV")
+        if UV is not None and scheme != "sculpt" and p["kind"] in ("muscle", "tendon"):
+            uvp = (bary[:, 0, None, None] * UV[F[:, 0]] + bary[:, 1, None, None] * UV[F[:, 1]]
+                   + bary[:, 2, None, None] * UV[F[:, 2]]).reshape(-1, 2)
+        else:
+            uvp = None
         pts = pts.reshape(-1, 3); nrm = nrm.reshape(-1, 3)
         nrm /= np.linalg.norm(nrm, axis=1, keepdims=True) + 1e-12
         px = ((pts[:, 0] / 0.9 + 0.5) * W).astype(int)
         py = ((1.86 - pts[:, 1]) / 1.88 * H).astype(int)
         ok = (px >= 0) & (px < W) & (py >= 0) & (py < H)
         idx = py[ok] * W + px[ok]; z = pts[ok, 2]; nn = nrm[ok]
+        st = stripe(uvp[ok], p["kind"]) if uvp is not None else np.ones(len(z))
         shade = 0.28 + sum(w * np.clip(nn @ (l / np.linalg.norm(l)), 0, 1) for l, w in lights)
         h = np.array([0.4, 0.55, 0.75]); h = h / np.linalg.norm(h) + [0, 0, 1]; h /= np.linalg.norm(h)
         spec = np.clip(nn @ h, 0, 1) ** 24 * (0.22 if scheme == "sculpt" else 0.15)
-        col = colour(p, scheme, ratios)[None] * shade[:, None] + 255 * spec[:, None]
+        col = colour(p, scheme, ratios)[None] * (shade * st)[:, None] + 255 * spec[:, None]
         order = np.argsort(z)
         idx, z, col = idx[order], z[order], col[order]
         better = z > depth[idx]
@@ -711,6 +902,7 @@ def build():
     V, F, N = mesh_field(G)
     lab = label(V, ents)
     parts = split(V, F, N, lab, ents)
+    parts = fibre_attrs(parts, ents)
     print(len(parts), "parts", round(time.time() - t0, 1), "s")
     return parts
 
@@ -723,3 +915,12 @@ if __name__ == "__main__":
     if len(sys.argv) > 2:
         contact(parts, sys.argv[2] + "-sculpt.png", "sculpt")
         contact(parts, sys.argv[2] + "-anatomy.png", "anatomy")
+        contact(parts, sys.argv[2] + "-reference.png", "reference")
+    import os
+    from PIL import Image
+    tex_dir = os.path.join(os.path.dirname(os.path.abspath(sys.argv[1])), "../../Assets.xcassets/MuscleFibre.imageset")
+    os.makedirs(tex_dir, exist_ok=True)
+    Image.fromarray(fibre_texture()).save(os.path.join(tex_dir, "MuscleFibre.png"))
+    open(os.path.join(tex_dir, "Contents.json"), "w").write(
+        '{\n  "images" : [ { "filename" : "MuscleFibre.png", "idiom" : "universal" } ],\n'
+        '  "info" : { "author" : "xcode", "version" : 1 }\n}\n')

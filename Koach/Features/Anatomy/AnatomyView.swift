@@ -116,7 +116,7 @@ struct MuscleDetailCard: View {
             Text(muscle.anatomicalName).font(.caption).foregroundStyle(.secondary)
             HStack(spacing: 6) {
                 Circle().fill(BodyHighlights.loadColour(loadRatio)).frame(width: 10, height: 10)
-                Text("Training load \(Int((loadRatio * 100).rounded()))% of a full week\(loadRatio > 1.2 ? ", overreaching: ease off" : loadRatio < 0.3 ? ", fading: train it soon" : "")")
+                Text("Training load \(Int((loadRatio * 100).rounded()))% of target\(loadRatio > 1.2 ? ", overreaching: ease off" : loadRatio < 0.3 ? ", fading: train it soon" : "")")
                     .font(.callout)
             }
             if let s = state {
